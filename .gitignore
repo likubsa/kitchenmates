@@ -6,6 +6,11 @@ build/
 *.xcuserdatad
 xcuserdata/
 
+# SPM / Xcode 在子目录里的构建产物
+ios/KitchenMate/.build/
+ios/KitchenMate/.swiftpm/
+ios/KitchenMate/Packages/
+
 # Fastlane / 签名产物（绝不入库）
 fastlane/report.xml
 fastlane/Preview.html

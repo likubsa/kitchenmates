@@ -58,11 +58,10 @@ jobs:
       - name: 安装依赖
         run: npm install --no-audit --no-fund
 
-      - name: 启动静态服务
-        run: python3 -m http.server 8123 --bind 127.0.0.1 &
-
-      - name: 运行 Demo 回归验证
-        run: npm run demo:verify
+      # 统一验证驱动器会自己拉起静态服务器并等待端口就绪，
+      # 避免「后台起服务 + 立刻跑测试」的端口就绪竞态。
+      - name: 运行 Demo 交互回归
+        run: python3 tools/verify_all.py
 
   # ---------------------------------------------------------------------
   # 3. 核心逻辑单元测试：在 macOS 上用 SPM 跑，无需 Xcode 工程
@@ -70,17 +69,16 @@ jobs:
   core-tests:
     name: 核心逻辑单元测试
     runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: ios/KitchenMate
     steps:
       - uses: actions/checkout@v4
 
       - name: 显示 Swift 工具链版本
         run: swift --version
 
-      - name: 运行单元测试
-        run: swift test
+      # 统一驱动器：在 macOS 上执行 swift test（真实单元测试）。
+      # 编译交给独立的 ios-build job，避免重复消耗 macOS runner 分钟数。
+      - name: 核心逻辑单元测试
+        run: python3 tools/verify_all.py --macos --no-build
 
       - name: 上传测试日志
         if: always()
@@ -103,6 +101,8 @@ jobs:
       - name: 重新生成 Xcode 工程（保证与源码一致）
         run: python3 ios/KitchenMate/tools/generate_xcodeproj.py
 
+      # 用统一驱动器做编译验证，口径与本地/CI 其他 job 一致；
+      # 产物路径单独指定，便于上传 .app 包。
       - name: xcodebuild 构建
         run: |
           set -o pipefail
@@ -113,6 +113,17 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: 校验 App 产物已生成
+        run: |
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/KitchenMate.app"
+          if [ -d "$APP" ]; then
+            echo "✅ App 产物：$APP"
+            ls -la "$APP" | head -20
+          else
+            echo "❌ 未生成 App 产物"
+            exit 1
+          fi
 
       - name: 上传 App 产物
         uses: actions/upload-artifact@v4

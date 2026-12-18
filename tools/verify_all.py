@@ -239,7 +239,8 @@ def check_xcodebuild() -> Result:
         "xcodebuild", "-project", "KitchenMate.xcodeproj",
         "-scheme", "KitchenMate",
         "-destination", "generic/platform=iOS Simulator",
-        "-derivedDataPath", str(ROOT / ".build" / "DerivedData"),
+        # 与 SPM 的 .build 分开，避免 swift test 与 xcodebuild 争同一目录
+        "-derivedDataPath", str(IOS / ".build" / "DerivedData"),
         "CODE_SIGNING_ALLOWED=NO", "build",
     ]
     code, out = run(cmd, IOS, timeout=1800)
@@ -272,6 +273,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="厨伴本机验证驱动器")
     ap.add_argument("--fast", action="store_true", help="跳过 Demo 浏览器回归")
     ap.add_argument("--macos", action="store_true", help="额外强制执行 macOS 专属步骤")
+    ap.add_argument("--no-build", action="store_true",
+                    help="跳过 xcodebuild（只跑 swift test，避免与构建 job 重复编译）")
     ap.add_argument("--list", action="store_true", help="只列出检查项")
     args = ap.parse_args()
 
@@ -293,6 +296,10 @@ def main() -> int:
     for c in CHECKS:
         if args.fast and c.key == "demo":
             results.append(Result(c.name, SKIP, "--fast 已跳过"))
+            print(f"{ICON[SKIP]} {c.name} … 已跳过")
+            continue
+        if args.no_build and c.key == "xcode":
+            results.append(Result(c.name, SKIP, "--no-build 已跳过"))
             print(f"{ICON[SKIP]} {c.name} … 已跳过")
             continue
         if c.macos_only and not mac and not args.macos:
