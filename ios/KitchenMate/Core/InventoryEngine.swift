@@ -56,7 +56,7 @@ struct InventoryReminder: Identifiable {
 /// 与 Demo 版的 `reminderOf` / `allReminders` 是同一套算法。
 enum InventoryEngine {
 
-    static func secondsPerDay: TimeInterval { 86_400 }
+    static var secondsPerDay: TimeInterval { 86_400 }
 
     /// 计算某类物品的提醒
     static func reminder(

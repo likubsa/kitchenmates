@@ -137,7 +137,7 @@ enum CookFrequency: String, Codable, CaseIterable, Identifiable {
 final class HouseholdProfile {
     /// 家庭人数 1...6
     var memberCount: Int = 2
-    var cookFrequency: CookFrequency = .threeTimes
+    var cookFrequency: CookFrequency = CookFrequency.threeTimes
     var updatedAt: Date = Date()
 
     init(memberCount: Int = 2, cookFrequency: CookFrequency = .threeTimes) {
@@ -169,7 +169,7 @@ final class HouseholdProfile {
 @Model
 final class InventoryCheckin {
     var uuid: UUID = UUID()
-    var kind: InventoryKind = .fridge
+    var kind: InventoryKind = InventoryKind.fridge
     /// 上次盘点时间
     var lastCheckedAt: Date = Date()
     /// 上次盘点时记录的存量条数，用于判断盘点后是否有变动
@@ -214,7 +214,7 @@ enum RecipeCategory: String, Codable, CaseIterable, Identifiable {
 final class FridgeCompartment {
     var uuid: UUID = UUID()
     var name: String = ""
-    var type: CompartmentType = .fridge
+    var type: CompartmentType = CompartmentType.fridge
     var temperatureRange: String = "2~6°C"
     var sortOrder: Int = 0
 
@@ -341,14 +341,14 @@ final class Shelf {
 final class FoodItem {
     var uuid: UUID = UUID()
     var name: String = ""
-    var category: FoodCategory = .other
+    var category: FoodCategory = FoodCategory.other
     var quantity: Double = 1
     var unit: String = "份"
     /// 剩余保鲜天数，负数表示已过期
     var remainingDays: Int = 7
     var addedAt: Date = Date()
     /// 识别来源：手动录入 / 拍照识别
-    var source: ItemSource = .manual
+    var source: ItemSource = ItemSource.manual
     var updatedAt: Date = Date()
 
     var shelf: Shelf?
@@ -393,7 +393,7 @@ enum ItemSource: String, Codable {
 final class KitchenItem {
     var uuid: UUID = UUID()
     var name: String = ""
-    var kind: KitchenItemKind = .cookware
+    var kind: KitchenItemKind = KitchenItemKind.cookware
     var isOwned: Bool = true
     var quantityText: String = ""
     var updatedAt: Date = Date()
@@ -480,7 +480,7 @@ struct RecipeDetail: Codable, Hashable {
 final class Recipe {
     var uuid: UUID = UUID()
     var name: String = ""
-    var category: RecipeCategory = .dish
+    var category: RecipeCategory = RecipeCategory.dish
     var cookingMinutes: Int = 20
     var difficulty: String = "简单"
     var isCustom: Bool = false
@@ -512,13 +512,17 @@ final class Recipe {
     }
 }
 
+enum IngredientSource: String, Codable {
+    case fridge, staple, seasoning
+}
+
 /// 菜谱所需食材（按名称匹配冰箱/常备/调料）
 @Model
 final class RecipeIngredient {
     var uuid: UUID = UUID()
     var name: String = ""
     /// 从哪一类来源取：冰箱 / 常备食材 / 调味品
-    var sourceKind: IngredientSource = .fridge
+    var sourceKind: IngredientSource = IngredientSource.fridge
     var isOptional: Bool = false
 
     var recipe: Recipe?
@@ -529,10 +533,6 @@ final class RecipeIngredient {
         self.sourceKind = sourceKind
         self.isOptional = isOptional
     }
-}
-
-enum IngredientSource: String, Codable {
-    case fridge, staple, seasoning
 }
 
 /// 菜谱所需厨具

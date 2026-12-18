@@ -51,19 +51,9 @@
         <string>UIInterfaceOrientationPortrait</string>
     </array>
 
-    <!-- ===== 后台模式：后台同步 ===== -->
-    <key>UIBackgroundModes</key>
-    <array>
-        <string>fetch</string>
-        <string>remote-notification</string>
-    </array>
-
     <!--
-      Supabase 配置占位。
-      真实值由构建脚本通过环境变量注入，勿在仓库硬编码。
-      SUPABASE_URL / SUPABASE_ANON_KEY
+      纯本地架构：无后台同步、无远程通知、无云端服务。
+      本地通知由 UNUserNotificationCenter 在本地排程，不需要后台模式声明。
     -->
-    <key>SUPABASE_URL</key><string>$(SUPABASE_URL)</string>
-    <key>SUPABASE_ANON_KEY</key><string>$(SUPABASE_ANON_KEY)</string>
 </dict>
 </plist>

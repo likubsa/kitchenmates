@@ -644,7 +644,7 @@ struct CycleConfigSheet: View {
                 }
             }
 
-            Text("人越多消耗越快，盘点周期相应缩短（当前系数 \\(String(format: "%.2f", store.household.sizeFactor()))）")
+            Text("人越多消耗越快，盘点周期相应缩短（当前系数 \(String(format: "%.2f", store.household.sizeFactor()))）")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.muted)
         }
@@ -671,7 +671,7 @@ struct CycleConfigSheet: View {
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Theme.muted)
                             Spacer()
-                            Text("×\\(String(format: "%.2f", f.factor))")
+                            Text("×\(String(format: "%.2f", f.factor))")
                                 .font(.system(size: 10.5, weight: .bold))
                                 .foregroundStyle(store.household.cookFrequency == f ? Theme.accentDark : Theme.muted)
                         }
