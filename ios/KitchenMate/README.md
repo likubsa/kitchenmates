@@ -8,9 +8,11 @@
 
 本工程是**真实源码 + 可直接打开的 Xcode 工程**，由移动应用开发专家 Skill 生成。
 
-- 本机（Windows）**无 Xcode / iOS SDK / Swift 工具链**，因此**未经过真实编译验证**
-- 已做的是**结构级静态验证**（见下文「本地已做的验证」），能把绝大多数低级错误挡在编译之前
-- 真实构建、打包、提审必须在 **macOS + Xcode** 上执行
+- 本机（Windows）**无 Xcode / iOS SDK / Swift 工具链**，因此本机不能直接真实编译
+- 真实编译已由 GitHub Actions macOS runner 完成：run `50242136890`（commit `16a336e`）五个 Job 全绿，
+  `swift test` 34 例、模拟器 `xcodebuild` 与 `-sdk iphoneos` 未签名 IPA 构建均成功
+- 仍需真机验证：首次启动菜谱导入、UI 运行时行为、SideStore 自签/续签、iOS 18 / 27 兼容性；
+  提审仍必须在 **macOS + Xcode** 上执行
 
 ### 本地已做的验证
 
@@ -44,8 +46,11 @@ python tools/generate_xcodeproj.py       # 重新生成工程
 ### 没有 Mac 怎么验证 App 编译？
 
 `.github/workflows/ios.yml` 已配置 **macos-latest** runner，把仓库推上 GitHub 后，
-Actions 会自动跑 `swift test`（34 个用例）与 `xcodebuild`（真实编译 App target），
-并在 Job 摘要里提供 **`.app` 产物**下载。步骤见 `docs/验证指南.md` §4。
+Actions 会自动跑 `swift test`（34 个用例）、模拟器 `xcodebuild`，以及 `-sdk iphoneos`
+未签名真机包构建。Job 摘要里可下载 **`.app` 产物**与 **未签名 IPA**。
+当前仓库为 `https://github.com/likubsa/kitchenmates`，最新全绿 run 为
+<https://github.com/likubsa/kitchenmates/actions/runs/50242136890>。
+无 Mac 真机安装步骤见 `docs/验证指南.md` §4.5（编译在 CI，签名在 iPhone）。
 
 ---
 
@@ -245,10 +250,10 @@ ModelContainer(+ 首次启动 BuiltinRecipeLoader) → KitchenStore → Views
 
 ## 后续步骤
 
-1. 在 macOS + Xcode 打开 `KitchenMate.xcodeproj`，运行一次确认编译通过
-2. `cd ios/KitchenMate && swift test` 确认 34 个单元测试通过
-3. 检查首次启动菜谱导入：发现页应显示 374 道，详情可见四段结构
-4. 补齐 UI 测试（XCUITest）与快照测试
-5. 真机验证 SideStore 自签与 5-6 天续签、iOS 18 / 27 兼容性
+1. 从 Actions run `50242136890` 下载 **KitchenMate-unsigned-IPA**，按 `docs/验证指南.md` §4.5 用 SideStore 装到 iPhone
+2. 真机检查首次启动菜谱导入：发现页应显示 374 道，详情可见四段结构
+3. 真机验证 SideStore 自签与 5-6 天续签、iOS 18 / 27 兼容性
+4. 如需本地复核，在 macOS + Xcode 打开 `KitchenMate.xcodeproj` 运行一次，并执行 `cd ios/KitchenMate && swift test`
+5. 补齐 UI 测试（XCUITest）与快照测试
 6. 二期：实现用户自带 Key 的 AI 工具（见上节）
 7. 准备 App Store 材料（见 `docs/技术方案.md` 第十节），用 `fastlane match init` 建立证书仓库
