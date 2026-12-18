@@ -80,8 +80,18 @@ jobs:
       # 编译交给独立的 ios-build job，避免重复消耗 macOS runner 分钟数。
       - name: 核心逻辑单元测试
         run: |
-          set -o pipefail
+          set +e
           python3 tools/verify_all.py --macos --no-build 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Swift 编译错误明细"
+            grep -E "error:|failed|FAIL|fatalError" "$RUNNER_TEMP/swift-test.log" | head -40 || true
+            echo "::endgroup::"
+            grep -E "error:" "$RUNNER_TEMP/swift-test.log" | head -8 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+          fi
+          exit "$status"
 
       - name: 上传测试日志（失败时便于定位）
         if: always()
@@ -154,7 +164,7 @@ jobs:
 
       - name: 构建真机架构 App（关闭签名）
         run: |
-          set -o pipefail
+          set +e
           xcodebuild \
             -project ios/KitchenMate/KitchenMate.xcodeproj \
             -scheme KitchenMate \
@@ -166,6 +176,16 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild-ipa.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Xcode 编译错误明细"
+            grep -E "error:" "$RUNNER_TEMP/xcodebuild-ipa.log" | head -40 || true
+            echo "::endgroup::"
+            grep -E "error:" "$RUNNER_TEMP/xcodebuild-ipa.log" | head -8 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+          fi
+          exit "$status"
 
       - name: 打包为未签名 IPA
         run: |
