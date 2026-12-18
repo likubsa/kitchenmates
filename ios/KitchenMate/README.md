@@ -11,7 +11,7 @@
 - 本机（Windows）**无 Xcode / iOS SDK / Swift 工具链**，因此本机不能直接真实编译
 - 真实编译已由 GitHub Actions macOS runner 完成：run `50242136890`（commit `16a336e`）五个 Job 全绿，
   `swift test` 34 例、模拟器 `xcodebuild` 与 `-sdk iphoneos` 未签名 IPA 构建均成功
-- 仍需真机验证：首次启动菜谱导入、UI 运行时行为、SideStore 自签/续签、iOS 18 / 27 兼容性；
+- 仍需真机验证：首次启动菜谱导入、UI 运行时行为、Sideloadly/SideStore 签名续期、iOS 18 / 27 兼容性；
   提审仍必须在 **macOS + Xcode** 上执行
 
 ### 本地已做的验证
@@ -50,7 +50,7 @@ Actions 会自动跑 `swift test`（34 个用例）、模拟器 `xcodebuild`，�
 未签名真机包构建。Job 摘要里可下载 **`.app` 产物**与 **未签名 IPA**。
 当前仓库为 `https://github.com/likubsa/kitchenmates`，最新全绿 run 为
 <https://github.com/likubsa/kitchenmates/actions/runs/50242136890>。
-无 Mac 真机安装步骤见 `docs/验证指南.md` §4.5（编译在 CI，签名在 iPhone）。
+无 Mac 真机安装步骤见 `docs/验证指南.md` §4.5 / §4.6；当前国区搜不到 `LocalDevVPN` 时推荐 §4.6 Sideloadly。
 
 ---
 
@@ -130,10 +130,11 @@ xcodebuild -project ios/KitchenMate/KitchenMate.xcodeproj \
 | `demo-test` | ubuntu | `verify_all` 内部拉起静态服务，Chrome 跑 Demo 37 项 + PWA 18 项断言 |
 | `core-tests` | macOS | `swift test`（34 例） |
 | `ios-build` | macOS | `xcodebuild` 模拟器构建（模拟器用 `generic/platform=iOS Simulator`，不绑定机型名） |
-| `unsigned-ipa` | macOS | `-sdk iphoneos` 真机构建 → 未签名 IPA，供无 Mac 用户下载后 SideStore 自签安装 |
+| `unsigned-ipa` | macOS | `-sdk iphoneos` 真机构建 → 未签名 IPA，供无 Mac 用户下载后本机签名安装 |
 
-无 Mac 如何在 iPhone 上跑原生 App：用 `unsigned-ipa` Job 的产物 + SideStore 自签，
-完整步骤见 `docs/验证指南.md` §4.5（编译在 CI，签名在手机，全程不需要自己的 Mac）。
+无 Mac 如何在 iPhone 上跑原生 App：用 `unsigned-ipa` Job 的产物 + 本机签名工具。
+推荐 `docs/验证指南.md` §4.6 的 **Sideloadly 路线**（Windows + 免费 Apple ID，不依赖 LocalDevVPN）；
+若已装过 LocalDevVPN，可走 §4.5 的 SideStore 手机端续签。两条路线都不需要自己的 Mac。
 
 ### Fastlane（`fastlane/Fastfile`）
 
@@ -250,9 +251,9 @@ ModelContainer(+ 首次启动 BuiltinRecipeLoader) → KitchenStore → Views
 
 ## 后续步骤
 
-1. 从 Actions run `50242136890` 下载 **KitchenMate-unsigned-IPA**，按 `docs/验证指南.md` §4.5 用 SideStore 装到 iPhone
+1. 从 Actions run `50242136890` 下载 **KitchenMate-unsigned-IPA**，按 `docs/验证指南.md` §4.6 用 Sideloadly 装到 iPhone（推荐）
 2. 真机检查首次启动菜谱导入：发现页应显示 374 道，详情可见四段结构
-3. 真机验证 SideStore 自签与 5-6 天续签、iOS 18 / 27 兼容性
+3. 真机验证 Sideloadly 7 天续签、iOS 18 / 27 兼容性；如已有 LocalDevVPN 也可验证 SideStore 路线
 4. 如需本地复核，在 macOS + Xcode 打开 `KitchenMate.xcodeproj` 运行一次，并执行 `cd ios/KitchenMate && swift test`
 5. 补齐 UI 测试（XCUITest）与快照测试
 6. 二期：实现用户自带 Key 的 AI 工具（见上节）
