@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 // MARK: - 周期盘点引擎
 
@@ -152,8 +153,10 @@ enum CheckinApplier {
                 removed += 1
             }
         case .seasoning, .staple, .cookware:
+            // KitchenItemKind 与 InventoryKind 的 rawValue 一致（cookware/seasoning/staple）
             for item in kitchenItems
-            where item.kind == outcome.kind && outcome.removedItemIDs.contains(item.uuid) {
+            where item.kind.rawValue == outcome.kind.rawValue
+                && outcome.removedItemIDs.contains(item.uuid) {
                 item.isOwned = false
                 item.updatedAt = Date()
                 removed += 1

@@ -228,6 +228,9 @@ struct CameraCaptureView: View {
     @State private var results: [RecognitionResult] = []
     @State private var showingResults = false
     @State private var errorMessage: String?
+    /// AVFoundation 的拍照委托必须是 NSObject 子类（协议继承 NSObjectProtocol），
+    /// 因此用独立 class 承载，再通过闭包把结果回传给这个 View。
+    @State private var photoDelegate = PhotoCaptureDelegate()
 
     var body: some View {
         ZStack {
@@ -327,37 +330,52 @@ struct CameraCaptureView: View {
     private func capture() {
         let settings = AVCapturePhotoSettings()
         settings.flashMode = .off
-        photoOutput.capturePhoto(with: settings, delegate: self)
+        // delegate 是 class，通过闭包把拍到的 CGImage 回传给 View 处理。
+        photoDelegate.onFinish = { cgImage in
+            await self.handleCapturedImage(cgImage)
+        }
+        photoOutput.capturePhoto(with: settings, delegate: photoDelegate)
         isProcessing = true
+    }
+
+    /// 在主线程处理拍照结果：识别 → 更新状态。
+    @MainActor
+    private func handleCapturedImage(_ cgImage: CGImage?) async {
+        guard let cgImage else {
+            isProcessing = false
+            errorMessage = "照片拍摄失败"
+            return
+        }
+        let recognized = await store.recognition.recognize(image: cgImage)
+        isProcessing = false
+        if recognized.isEmpty {
+            errorMessage = "未能识别出冰箱结构，可改用手动创建"
+        } else {
+            results = recognized
+            showingResults = true
+        }
     }
 }
 
-// MARK: - 拍照委托
+// MARK: - 拍照委托（NSObject 子类，满足 class 约束的 AV 协议）
 
-extension CameraCaptureView: AVCapturePhotoCaptureDelegate {
+final class PhotoCaptureDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+    /// 回传给 CameraCaptureView 的完成回调，参数是识别用的 CGImage（失败为 nil）
+    var onFinish: ((CGImage?) async -> Void)?
+
     nonisolated func photoOutput(_ output: AVCapturePhotoOutput,
                                  didFinishProcessingPhoto photo: AVCapturePhoto,
                                  error: Error?) {
-        guard error == nil,
-              let data = photo.fileDataRepresentation(),
-              let image = UIImage(data: data),
-              let cgImage = image.cgImage else {
-            Task { @MainActor in
-                isProcessing = false
-                errorMessage = "照片拍摄失败"
-            }
-            return
+        let cgImage: CGImage?
+        if error == nil,
+           let data = photo.fileDataRepresentation(),
+           let image = UIImage(data: data) {
+            cgImage = image.cgImage
+        } else {
+            cgImage = nil
         }
-
-        Task { @MainActor in
-            let recognized = await store.recognition.recognize(image: cgImage)
-            isProcessing = false
-            if recognized.isEmpty {
-                errorMessage = "未能识别出冰箱结构，可改用手动创建"
-            } else {
-                results = recognized
-                showingResults = true
-            }
+        Task {
+            await onFinish?(cgImage)
         }
     }
 }

@@ -4,7 +4,9 @@ import UIKit
 
 // MARK: - 筛选
 
-enum RecipeFilter: Hashable, CaseIterable, Identifiable {
+// 带关联值（.category）的枚举无法自动合成 CaseIterable；
+// 筛选标签由 DiscoverView.filters 显式提供，不需要 allCases。
+enum RecipeFilter: Hashable, Identifiable {
     case all
     case category(RecipeCategory)
     case readyOnly
