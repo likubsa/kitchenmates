@@ -34,7 +34,10 @@ const I = {
   bell:    '<svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>',
   users:   '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 19c1.2-3.3 3.4-4.9 6.2-4.9s5 1.6 6.2 4.9"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6.1"/><path d="M17.5 14.4c2.2.5 3.6 2 4.5 4.6"/></svg>',
   flame:   '<svg viewBox="0 0 24 24"><path d="M12 3s5 4.2 5 9a5 5 0 0 1-10 0c0-1.9 1-3.3 1-3.3S8 11 9 12.5c1.4-2 .3-5 3-9.5z"/></svg>',
-  hand:    '<svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V16a5 5 0 0 1-5 5h-1.5a5 5 0 0 1-4.2-2.3L6 15.5a1.6 1.6 0 0 1 2.5-2z"/></svg>'
+  hand:    '<svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V16a5 5 0 0 1-5 5h-1.5a5 5 0 0 1-4.2-2.3L6 15.5a1.6 1.6 0 0 1 2.5-2z"/></svg>',
+  up:      '<svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>',
+  down:    '<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg>',
+  zoom:    '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg>'
 };
 
 /* ---------- 工具 ---------- */
@@ -52,6 +55,8 @@ const SCHEMA = 2;
 const DAY = 86400000;
 
 let state = load() || seedState();
+/* 第八轮：冰箱页 UI 状态（不持久化）。默认收起为冰箱外观，点门展开内部。 */
+const ui = { fridgeOpen: false, focusComp: null };
 
 function seedState() {
   return {
@@ -433,16 +438,18 @@ function renderNav() {
   let actions = '';
   if (c.actions === 'fridge') {
     const pend = pendingReminders();
+    /* 第 7 项：去掉拍照按钮（冰箱页已有入口）；图标带文字；角标改为文字旁小标，不遮挡图标 */
     actions = `
-      <button class="icon-btn ${pend.length ? 'badge' : ''}" ${pend.length ? `data-badge="${pend.length}"` : ''} data-act="openCheckin">${I.bell}</button>
-      <button class="icon-btn" data-act="camera">${I.camera}</button>
-      <button class="icon-btn accent" data-act="model">${I.layers}</button>`;
+      <button class="tool-chip ${pend.length ? 'has-dot' : ''}" data-act="openCheckin">
+        ${I.bell}<span>盘点</span>${pend.length ? `<b>${pend.length}</b>` : ''}
+      </button>
+      <button class="tool-chip accent" data-act="model">${I.layers}<span>建模</span></button>`;
   } else if (c.actions === 'kit') {
-    actions = `<button class="icon-btn accent" data-act="addKit">${I.plus}</button>`;
+    actions = `<button class="tool-chip accent" data-act="addKit">${I.plus}<span>添加</span></button>`;
   } else if (c.actions === 'rec') {
-    actions = `<button class="icon-btn accent" data-act="addRecipe">${I.plus}</button>`;
+    actions = `<button class="tool-chip accent" data-act="addRecipe">${I.plus}<span>添加</span></button>`;
   } else {
-    actions = `<button class="icon-btn" data-act="help">${I.user}</button>`;
+    actions = `<button class="tool-chip" data-act="help">${I.user}<span>我的</span></button>`;
   }
 
   nav.innerHTML = `
@@ -463,7 +470,7 @@ function itemChip(i) {
   const warn = i.expire < 0 ? '✕' : (i.expire <= 2 ? '!' : '');
   /* 第七轮：支持食材实物缩略图；同时提供一键删除入口 */
   const avatar = i.img
-    ? `<span class="chip-f sm has-photo"><img src="${i.img}" alt="${esc(i.name)}"></span>`
+    ? `<span class="chip-f sm has-photo zoomable" data-act="zoomImage" data-src="${i.img}" title="点图放大"><img src="${i.img}" alt="${esc(i.name)}"></span>`
     : `<span class="chip-f sm" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>`;
   return `<div class="fitem ${cls}" draggable="true" data-item="${i.id}" data-act="itemMenu" data-id="${i.id}">
     ${avatar}
@@ -482,7 +489,88 @@ function styleDoorPlan(style) {
                                 { side: 'right', hinge: 'right', comp: 'freezer' }];
     case 'four':        return [{ side: 'left',  hinge: 'left',  comp: 'fridge' },
                                 { side: 'right', hinge: 'right', comp: 'fridge' }];
+    case 'french':      return [{ side: 'left',  hinge: 'left',  comp: 'fridge' },
+                                { side: 'right', hinge: 'right', comp: 'fridge' }];
+    case 'three':       return [{ side: 'single', hinge: 'left', comp: 'fridge' },
+                                { side: 'single', hinge: 'left', comp: 'variable' },
+                                { side: 'single', hinge: 'left', comp: 'freezer' }];
+    case 'japanese':    return [{ side: 'single', hinge: 'left', comp: 'fridge' },
+                                { side: 'single', hinge: 'left', comp: 'ice_maker' },
+                                { side: 'single', hinge: 'left', comp: 'freezer' },
+                                { side: 'single', hinge: 'left', comp: 'crisper' }];
     default:            return null; // double / 自定义：沿用已有 doors
+  }
+}
+
+/**
+ * 第八轮：冰箱样式 → 分区模板（真实内部构造）。
+ * 三门把「变温室」放在冷藏与冷冻中间；法式/日式按真实构造分层。
+ * 返回 null 表示保留用户现有分区不改（double / 自定义）。
+ */
+function styleCompPlan(style) {
+  const shelf = (name, note) => ({ id: uid('sh_'), name, note: note || '' });
+  const door = (name, side, hinge, bins) => ({
+    id: uid('door_'), name, side, hinge,
+    shelves: bins.map((b, i) => ({ id: uid('dsh_'), name: b, note: '' }))
+  });
+  switch (style) {
+    case 'single':
+      return [{ id: uid('comp_'), name: '冷藏室', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('上层', '熟食/开封'), shelf('下层', '生鲜'), shelf('果蔬盒', '蔬果保鲜')],
+        doors: [door('主门', 'single', 'left', ['上门格', '下门格'])] }];
+    case 'double':
+      return [{ id: uid('comp_'), name: '冷藏室', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('上层', '熟食/开封'), shelf('中层', '奶制品/蛋类'), shelf('下层', '生鲜'), shelf('果蔬抽屉', '蔬果保鲜')],
+        doors: [door('冷藏门', 'single', 'left', ['上门格', '中门格', '下门格'])] },
+        { id: uid('comp_'), name: '冷冻室', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('冷冻上层', '速冻/面点'), shelf('冷冻下层', '肉类长期')], doors: [] }];
+    case 'three':
+      return [{ id: uid('comp_'), name: '冷藏室', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('上层', '熟食/开封'), shelf('中层', '奶制品/蛋类'), shelf('果蔬抽屉', '蔬果保鲜')],
+        doors: [door('冷藏门', 'single', 'left', ['上门格', '下门格'])] },
+        { id: uid('comp_'), name: '变温室', type: 'variable', temp: '-18~8°C',
+        shelves: [shelf('变温抽屉', '可切冷藏/零度/软冻/冷冻')], doors: [] },
+        { id: uid('comp_'), name: '冷冻室', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('冷冻上层', '速冻/面点'), shelf('冷冻中层', '包装食品'), shelf('冷冻下层', '肉类长期')], doors: [] }];
+    case 'side-by-side':
+      return [{ id: uid('comp_'), name: '冷藏室（右）', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('第1层'), shelf('第2层'), shelf('第3层'), shelf('果蔬抽屉')],
+        doors: [door('右门', 'right', 'right', ['上门格', '中门格', '下门格'])] },
+        { id: uid('comp_'), name: '冷冻室（左）', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('冷冻层架'), shelf('冷冻抽屉')],
+        doors: [door('左门', 'left', 'left', ['上门格', '下门格'])] }];
+    case 'four':
+      return [{ id: uid('comp_'), name: '冷藏室', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('第1层'), shelf('第2层'), shelf('第3层'), shelf('果蔬抽屉', '高湿区')],
+        doors: [door('左上门', 'left', 'left', ['上门格', '下门格']),
+                door('右上门', 'right', 'right', ['上门格', '下门格'])] },
+        { id: uid('comp_'), name: '变温抽屉', type: 'variable', temp: '-18~8°C',
+        shelves: [shelf('变温抽屉', '母婴/干货/零度/生鲜')], doors: [] },
+        { id: uid('comp_'), name: '冷冻室', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('左下抽屉'), shelf('右下抽屉')], doors: [] }];
+    case 'french':
+      return [{ id: uid('comp_'), name: '冷藏室', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('第1层'), shelf('第2层'), shelf('第3层'), shelf('果蔬保湿抽屉')],
+        doors: [door('左上门', 'left', 'left', ['上门格', '下门格']),
+                door('右上门', 'right', 'right', ['上门格', '下门格'])] },
+        { id: uid('comp_'), name: '变温抽屉', type: 'variable', temp: '-3~4°C',
+        shelves: [shelf('变温区', '软冷冻/零度/冷藏')], doors: [] },
+        { id: uid('comp_'), name: '冷冻室', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('冷冻大抽屉（上）', '成品/速冻'), shelf('冷冻大抽屉（下）', '大块肉鱼')], doors: [] }];
+    case 'japanese':
+      return [{ id: uid('comp_'), name: '冷藏室', type: 'fridge', temp: '2~6°C',
+        shelves: [shelf('第1层'), shelf('第2层'), shelf('第3层'), shelf('真空冰温抽屉', '-1~1°C')],
+        doors: [door('冷藏左门', 'left', 'left', ['上门格', '中门格', '下门格']),
+                door('冷藏右门', 'right', 'right', ['上门格', '中门格', '下门格'])] },
+        { id: uid('comp_'), name: '制冰室', type: 'ice_maker', temp: '-18°C',
+        shelves: [shelf('储冰盒')], doors: [] },
+        { id: uid('comp_'), name: '上部冷冻室', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('急速冷冻托盘')], doors: [] },
+        { id: uid('comp_'), name: '下部冷冻室', type: 'freezer', temp: '-18°C',
+        shelves: [shelf('冷冻上抽屉'), shelf('冷冻中抽屉'), shelf('冷冻下抽屉')], doors: [] },
+        { id: uid('comp_'), name: '果蔬室', type: 'crisper', temp: '3~8°C',
+        shelves: [shelf('蔬果双层抽屉', '高湿休眠保鲜')], doors: [] }];
+    default: return null;
   }
 }
 function styleLabel(k) {
@@ -494,6 +582,42 @@ function hingeText(door) {
   const side = door.side === 'left' ? '左门' : door.side === 'right' ? '右门' : '门';
   const hinge = door.hinge === 'right' ? '右开' : '左开';
   return `${side} · ${hinge}`;
+}
+
+/**
+ * 第八轮第 2 项：收起态画一台「冰箱」，点分区/门展开内部。
+ * 外观按门型显示门缝布局，标注各分区温度与食材数，一眼识别「这是冰箱」。
+ */
+function renderFridgeExterior() {
+  const f = state.fridge;
+  const expiring = state.items.filter(i => i.expire <= 2).length;
+  const comps = f.compartments.map((c, ci) => {
+    const n = state.items.filter(i => {
+      const slot = findSlot(i.shelf);
+      return slot && slot.comp.id === c.id;
+    }).length;
+    const type = compTypeOf(c.type);
+    return `<button class="ext-door ext-type-${esc(c.type)}" data-act="openFridge" data-ci="${ci}"
+              title="打开${esc(c.name)}">
+      <span class="ext-door-name">${esc(c.name)}</span>
+      <span class="ext-door-temp">${esc(c.temp)}</span>
+      <span class="ext-door-meta">${n} 件 · ${type.label}</span>
+      <span class="ext-handle ${c.type === 'freezer' ? 'low' : ''}"></span>
+      ${type.freeze ? '<span class="ext-snow">❄</span>' : ''}
+    </button>`;
+  }).join('');
+
+  return `
+    <div class="ext-stage">
+      <div class="ext-fridge style-${esc(f.style || 'double')}">
+        <div class="ext-body">${comps}</div>
+      </div>
+      <button class="ext-open-hint" data-act="openFridge">${I.door} 点击冰箱门查看内部</button>
+    </div>
+    <div class="ext-legend">
+      <span>${I.fridge} ${esc(f.style ? styleLabel(f.style) : '自定义')} · ${f.compartments.length} 个间室</span>
+      <span>${state.items.length} 件食材${expiring ? ` · <b>${expiring} 件临期</b>` : ''}</span>
+    </div>`;
 }
 
 function renderFridge() {
@@ -511,8 +635,10 @@ function renderFridge() {
       </div>`;
     }).join('');
 
+    /* 第 5 项：没有储物格的门不展示（空门不渲染） */
+    const visibleDoors = (c.doors || []).filter(d => (d.shelves || []).length > 0);
     /* 门储物格：独立成一列，模拟开门视角；第六轮加左右/门轴标识 */
-    const doors = (c.doors || []).map(d => {
+    const doors = visibleDoors.map(d => {
       const dshelves = (d.shelves || []).map((sh, si) => {
         const items = state.items.filter(i => i.shelf === sh.id);
         const chips = items.length ? items.map(itemChip).join('')
@@ -533,8 +659,8 @@ function renderFridge() {
       </div>`;
     }).join('');
 
-    const hasDoor = (c.doors || []).length > 0;
-    const layerCount = (c.shelves || []).length + (c.doors || []).reduce((n,d)=>n+(d.shelves||[]).length,0);
+    const hasDoor = visibleDoors.length > 0;
+    const layerCount = (c.shelves || []).length + visibleDoors.reduce((n,d)=>n+(d.shelves||[]).length,0);
     /* 温度整行可点：包成大热区按钮（第 1 项） */
     const ci = fridge.compartments.indexOf(c);
 
@@ -553,33 +679,38 @@ function renderFridge() {
   const expiringItems = state.items.filter(i => i.expire <= 2);
   const expiring = expiringItems.length;
   const pend = pendingReminders();
+  /* 第 6 项：临期精简为标题行的一个按钮 */
+  const expiringBtn = `<button class="expiring-chip ${expiring ? 'has' : ''}" data-act="openExpiring"
+      title="查看临期 / 过期食物">${I.clock} 临期${expiring ? ` <b>${expiring}</b>` : ''}</button>`;
+  /* 第 2 项：默认收起为冰箱外观；点门展开。收起时隐藏柜内层细节 */
+  const collapseToggle = `<button class="fridge-collapse" data-act="toggleFridge">
+      ${ui.fridgeOpen ? '收起冰箱' : '展开内部'} ${ui.fridgeOpen ? I.up : I.down}
+    </button>`;
 
   return `
     ${pend.length ? renderReminderStrip() : ''}
     <div class="fridge-shell style-${esc(fridge.style || 'double')}">
       <div class="fridge-top">
         <div class="fridge-name">${I.fridge} ${esc(fridge.name)}</div>
-        <button class="fridge-style-tag" data-act="openManual" title="冰箱样式：${styleLabel(fridge.style)}，点击调整">
-          ${styleLabel(fridge.style)} ${I.right}
-        </button>
+        <div class="fridge-top-actions">
+          ${expiringBtn}
+          <button class="fridge-style-tag" data-act="openManual" title="冰箱样式：${styleLabel(fridge.style)}，点击调整">
+            ${styleLabel(fridge.style)} ${I.right}
+          </button>
+        </div>
       </div>
-      ${compsHTML}
+      ${ui.fridgeOpen ? compsHTML : renderFridgeExterior()}
       <div class="fridge-actions">
+        ${collapseToggle}
         <button class="btn ghost" data-act="camera">${I.camera} 拍照建模</button>
         <button class="btn dark" data-act="openManual">${I.layers} 手动建模</button>
       </div>
     </div>
-
-    <!-- 第 9 项：临期入口置顶醒目，详情点开弹窗 -->
-    <button class="expiring-entry ${expiring ? 'has' : ''}" data-act="openExpiring">
-      <span class="ee-ico">${I.clock}</span>
-      <span class="ee-text">${expiring ? `临期 / 过期食物 <b>${expiring}</b> 件` : '暂无临期食物'}</span>
-      <span class="ee-go">${expiring ? '查看 →' : '👍'}</span>
-    </button>
-
     <div class="hint-card">
       ${I.hand}
-      <div>层号 <b>1、2、3…</b> 对应从上到下的真实层板；门上标注左右与开门方向。拖动食材可换层或进门格，点卡片可改数量、换层、拍实拍图或删除。</div>
+      <div>${ui.fridgeOpen
+        ? '层号 <b>1、2、3…</b> 对应从上到下的真实层板；门上标注左右与开门方向。拖动食材可换层或进门格，点卡片可改数量、换层、拍实拍图或删除。'
+        : '这是你冰箱的<b>关门外观</b>。点任意间室（或「展开内部」）打开查看每层存放的食材；未保存的改动不会丢失。'}</div>
     </div>`;
 }
 
@@ -599,7 +730,7 @@ function openExpiring() {
     <div class="sheet-body">
       ${list.length ? `<div class="list">${list.map(i => `
         <div class="row" data-act="itemMenu" data-id="${i.id}">
-          ${i.img ? `<span class="chip-f has-photo"><img src="${i.img}" alt=""></span>`
+          ${i.img ? `<span class="chip-f has-photo zoomable" data-act="zoomImage" data-src="${i.img}"><img src="${i.img}" alt=""></span>`
                   : `<span class="chip-f" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>`}
           <div class="row-main">
             <div class="row-name">${esc(i.name)}</div>
@@ -638,34 +769,26 @@ function renderKitchen() {
   ];
   const cur = tabs.find(t => t.k === state.kitTab);
 
-  const grid = cur.list.map(x => `
-    <div class="gitem ${x.on ? '' : 'off'} ${x.img ? 'has-img' : ''}" data-act="toggleKit" data-kind="${cur.k}" data-id="${x.id}">
-      ${x.on ? `<span class="tick">${I.check}</span>` : ''}
+  /* 第 9 项：没有的不显示；去掉右上角对勾；点卡片进编辑弹窗（改数量/保质期/删除） */
+  const owned = cur.list.filter(x => x.on);
+  const grid = owned.map(x => `
+    <div class="gitem ${x.img ? 'has-img' : ''}" data-act="editKit" data-kind="${cur.k}" data-id="${x.id}">
       ${x.img
-        ? `<span class="thumb"><img src="${x.img}" alt="${esc(x.name)}"></span>`
+        ? `<span class="thumb zoomable" data-act="zoomImage" data-src="${x.img}"><img src="${x.img}" alt="${esc(x.name)}"></span>`
         : `<span class="chip-f" style="background:${cur.k==='cookware'?'#3D7EA6':cur.k==='seasoning'?'#8A6BA8':'#A8894E'}">${esc(x.char || x.name[0])}</span>`}
       <div class="gn">${esc(x.name)}</div>
-      <div class="gs">${x.on ? (x.qty ? '有 · ' + esc(x.qty) : '已有') : '没有'}</div>
-      <button class="photo-btn" data-act="kitPhoto" data-kind="${cur.k}" data-id="${x.id}" title="替换为真实图片">${I.photo}</button>
+      <div class="gs">${x.qty ? esc(x.qty) : (cur.k === 'staple' ? '常备' : '已有')}${x.remainingDays != null ? (x.remainingDays < 0 ? ' · 过期' : ' · 剩' + x.remainingDays + '天') : ''}</div>
+      ${x.img
+        ? `<button class="photo-btn" data-act="zoomImage" data-src="${x.img}" title="放大查看">${I.zoom}</button>`
+        : `<button class="photo-btn" data-act="kitPhoto" data-kind="${cur.k}" data-id="${x.id}" title="替换为真实图片">${I.photo}</button>`}
     </div>`).join('');
-
-  const onCount = cur.list.filter(x=>x.on).length;
-
-  /* 第 11 项：汇总卡片上移到分类切换下方，一眼看到已有/未有 */
-  const summary = `
-    <div class="kit-summary">
-      <div class="ks-cell"><b>${onCount}</b><span>已有</span></div>
-      <div class="ks-cell muted"><b>${cur.list.length - onCount}</b><span>未有</span></div>
-      <div class="ks-desc">${cur.label} · 共 ${cur.list.length} 项</div>
-    </div>`;
 
   return `
     <div class="segmented">
       ${tabs.map(t => `<button class="${t.k===state.kitTab?'on':''}" data-act="kitTab" data-id="${t.k}">${t.label} ${t.list.filter(x=>x.on).length}</button>`).join('')}
     </div>
-    ${summary}
     <div class="sec-head">
-      <span class="sec-title">${cur.label}</span>
+      <span class="sec-title">${cur.label} · 已有 ${owned.length} 项</span>
       <span class="sec-more" data-act="addKit">＋ 添加</span>
     </div>
     <div class="grid-items">
@@ -674,11 +797,7 @@ function renderKitchen() {
     </div>
     <div class="hint-card" style="margin-top:16px">
       ${I.pot}
-      <div>点击卡片可切换「有 / 没有」。这些信息会直接影响推荐结果——比如没有烤箱，就不会再推烤箱类菜品。</div>
-    </div>
-    <div class="hint-card" style="margin-top:8px;background:#F3F1FA;border-color:#DCD6EE;color:#5A4B78">
-      ${I.image}
-      <div>点卡片右下角的相机图标，可把厨具/调料替换成<strong>真实照片</strong>——图片压缩后只存本机，离线也能显示。</div>
+      <div>这里只显示<strong>已有</strong>的物品；点卡片可改数量、保质期或删除（损坏/用完了）。这些信息会直接影响推荐结果。</div>
     </div>`;
 }
 
@@ -1055,7 +1174,7 @@ function openItemMenu(id) {
     <div class="sheet-body">
       <div class="card" style="padding:13px;display:flex;gap:12px;align-items:center">
         ${it.img
-          ? `<span class="chip-f lg has-photo"><img src="${it.img}" alt="${esc(it.name)}"></span>`
+          ? `<span class="chip-f lg has-photo zoomable" data-act="zoomImage" data-src="${it.img}" title="点图放大"><img src="${it.img}" alt="${esc(it.name)}"></span>`
           : `<span class="chip-f lg" style="background:${c.color}">${esc(it.char)}</span>`}
         <div style="flex:1">
           <div style="font-size:14px;font-weight:600">${esc(it.name)}</div>
@@ -1342,20 +1461,28 @@ function openManualModel() {
               <i>${s.doors}</i>
             </button>`).join('')}
         </div>
-        <div class="field-hint">以你面对冰箱为准：左/右门与门轴方向会同步到展示区。切换样式会重建门格（柜内层与食材保留）。</div>
+        <div class="field-hint">以你面对冰箱为准：左/右门与门轴方向会同步到展示区。切换样式会按真实构造重建分区（含三门/法式/日式的中间变温室），旧食材需重新录入。</div>
       </div>
-      <div class="sec-head"><span class="sec-title">分区与分层</span>
-        <span class="sec-more" data-act="addComp">＋ 新增分区</span></div>
+      <div class="sec-head"><span class="sec-title">分区与分层</span></div>
+      <!-- 第 3/4 项：按类型新增分区，可指定变温/软冻/零度保鲜/果蔬室 -->
+      <div class="comp-add-types" id="compAddTypes">
+        ${(typeof COMPARTMENT_TYPES !== 'undefined' ? COMPARTMENT_TYPES : []).map(tp => `
+          <button class="cat-add" data-act="addCompTyped" data-v="${tp.k}">
+            <span class="dot" style="background:${tp.color}"></span>${tp.label}<small>${tp.temp}</small>
+          </button>`).join('')}
+      </div>
       <div id="compEditor">
         ${f.compartments.map((c, ci) => `
           <div class="card" style="padding:12px;margin-bottom:9px">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px">
-              <span class="chip-f sm" style="background:${c.type==='freezer'?'#3D7EA6':'#5B8C5A'}">${esc(c.name[0])}</span>
-              <input class="input" style="padding:6px 9px;font-size:13px;font-weight:600" value="${esc(c.name)}" data-act="renameComp" data-ci="${ci}" data-field="name">
-              <select class="input" style="padding:6px 8px;font-size:12px;max-width:88px" data-act="renameComp" data-ci="${ci}" data-field="type">
-                <option value="fridge" ${c.type==='fridge'?'selected':''}>冷藏</option>
-                <option value="freezer" ${c.type==='freezer'?'selected':''}>冷冻</option>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:9px">
+              <span class="chip-f sm" style="background:${compTypeOf(c.type).color}">${esc(c.name[0])}</span>
+              <input class="input" style="padding:6px 9px;font-size:13px;font-weight:600;flex:1;min-width:0" value="${esc(c.name)}" data-act="renameComp" data-ci="${ci}" data-field="name">
+              <select class="input" style="padding:6px 6px;font-size:11.5px;max-width:92px" data-act="renameComp" data-ci="${ci}" data-field="type">
+                ${(typeof COMPARTMENT_TYPES !== 'undefined' ? COMPARTMENT_TYPES : []).map(tp => `
+                  <option value="${tp.k}" ${c.type===tp.k?'selected':''}>${tp.label}</option>`).join('')}
               </select>
+              <button class="mv-btn" data-act="moveComp" data-ci="${ci}" data-dir="up" ${ci===0?'disabled':''} title="上移">${I.up}</button>
+              <button class="mv-btn" data-act="moveComp" data-ci="${ci}" data-dir="down" ${ci===f.compartments.length-1?'disabled':''} title="下移">${I.down}</button>
               <button class="sheet-close" data-act="delComp" data-ci="${ci}">${I.trash}</button>
             </div>
             ${c.shelves.map((sh, si) => `
@@ -1461,6 +1588,86 @@ function renderKitLib(kind) {
   }).join('');
 }
 
+/* ---------- 第八轮：通用二次确认弹窗 ---------- */
+function openConfirm(opt) {
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">${esc(opt.title || '确认操作')}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">${esc(opt.subtitle || '此操作不可撤销')}</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="confirm-box">${opt.body || ''}</div>
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        <button class="btn ghost" data-act="close">取消</button>
+        <button class="btn danger" data-act="${esc(opt.act)}" ${Object.entries(opt.data || {}).map(([k,v])=>`data-${k}="${esc(v)}"`).join(' ')}>${esc(opt.confirmText || '确认删除')}</button>
+      </div>
+    </div>`);
+}
+
+/* ---------- 第八轮第 9/10 项：厨房物品编辑（数量/保质期/删除） ---------- */
+function openKitEditor(kind, id) {
+  const x = state.kitchen[kind].find(v => v.id === id);
+  if (!x) return;
+  const label = kind === 'cookware' ? '厨具' : kind === 'seasoning' ? '调味品' : '常备食材';
+  const showExpiry = (kind === 'staple' || kind === 'seasoning');
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">${esc(x.name)}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">${label} · 点「放大」查看实物图</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      ${x.img ? `
+      <div class="kit-photo-view">
+        <span class="thumb zoomable" data-act="zoomImage" data-src="${x.img}"><img src="${x.img}" alt="${esc(x.name)}"></span>
+        <button class="btn ghost sm" data-act="zoomImage" data-src="${x.img}">${I.zoom} 放大查看</button>
+      </div>` : ''}
+      <div class="field">
+        <label>名称</label>
+        <input class="input" id="keName" value="${esc(x.name)}">
+      </div>
+      <div class="field">
+        <label>数量 / 规格</label>
+        <input class="input" id="keQty" value="${esc(x.qty || '')}" placeholder="如 2 袋 / 5L / 1 台">
+      </div>
+      ${showExpiry ? `
+      <div class="field">
+        <label>保质期（天，留空表示不关心）</label>
+        <input class="input" type="number" id="keExpiry" value="${x.remainingDays != null ? x.remainingDays : ''}" placeholder="如 30">
+        <div class="field-hint">0 = 今天到期；负数表示已过期。厨房页会在临期时提示。</div>
+      </div>` : ''}
+      <div class="field-row" style="margin-top:6px">
+        <button class="btn ghost sm" data-act="kitPhoto" data-kind="${kind}" data-id="${id}">${I.photo} 换真实图片</button>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        <button class="btn ghost danger-text" data-act="askDelKit" data-kind="${kind}" data-id="${id}">${I.trash} 删除</button>
+        <button class="btn" data-act="saveKitEditor" data-kind="${kind}" data-id="${id}">保存修改</button>
+      </div>
+    </div>`);
+}
+
+/* ---------- 第八轮第 11 项：图片放大查看 ---------- */
+function openImageZoom(src) {
+  if (!src) return;
+  openFull(`
+    <div class="img-zoom" data-act="closeZoom">
+      <button class="img-zoom-close" data-act="closeZoom">${I.x}</button>
+      <img src="${src}" alt="放大查看">
+      <div class="img-zoom-tip">点击任意处关闭</div>
+    </div>`);
+}
+
 /* ---------- 周期参数配置 ---------- */
 function openCycleConfig() {
   const cp = cycleParams();
@@ -1538,7 +1745,7 @@ function openKitPhoto(kind, id) {
     <div class="sheet-body">
       <div class="photo-preview">
         ${x.img
-          ? `<img src="${x.img}" alt="${esc(x.name)}">`
+          ? `<span class="zoomable" data-act="zoomImage" data-src="${x.img}" title="点图放大"><img src="${x.img}" alt="${esc(x.name)}"></span>`
           : `<div class="photo-empty">${I.image}<span>暂无图片</span></div>`}
       </div>
 
@@ -1875,6 +2082,23 @@ function bindEvents() {
       case 'doScan':     doScan(); break;
       case 'itemMenu':   openItemMenu(t.dataset.id); break;
       case 'addToShelf': openAddItem(t.dataset.id); break;
+      /* 第 2 项：冰箱外观 ↔ 内部展开 */
+      case 'toggleFridge': ui.fridgeOpen = !ui.fridgeOpen; render(); break;
+      case 'openFridge': {
+        ui.fridgeOpen = true;
+        if (t.dataset.ci != null) ui.focusComp = Number(t.dataset.ci);
+        render();
+        /* 展开后滚动聚焦到目标分区 */
+        if (ui.focusComp != null) {
+          const el = document.querySelector(`[data-comp]`);
+          const comps = $$('.compartment');
+          if (comps[ui.focusComp]) comps[ui.focusComp].scrollIntoView({ behavior:'smooth', block:'center' });
+        }
+        break;
+      }
+      /* 第 11 项：图片放大 */
+      case 'zoomImage':  e.stopPropagation(); openImageZoom(t.dataset.src); break;
+      case 'closeZoom':  closeSheet(); break;
 
       case 'saveItem': {
         const it = state.items.find(x => x.id === t.dataset.id);
@@ -1887,16 +2111,29 @@ function bindEvents() {
         }
         break;
       }
+      /* 第 1 项：删除食材一律二次确认 */
       case 'delItem': {
+        const it = state.items.find(x => x.id === t.dataset.id);
+        if (it) openConfirm({
+          title: '删除食材？', subtitle: '删除后不可恢复',
+          body: `<div class="confirm-item">将从冰箱移除「<b>${esc(it.name)}</b>」（${esc(shelfName(it.shelf))}）。</div>`,
+          act: 'confirmDelItem', data: { id: it.id }, confirmText: '确认删除'
+        });
+        break;
+      }
+      case 'confirmDelItem': {
         const it = state.items.find(x => x.id === t.dataset.id);
         if (it) { track('del', `删除「${it.name}」`); state.items = state.items.filter(x => x.id !== it.id); closeSheet(); render(); toast(`已删除「${it.name}」`); }
         break;
       }
-      /* 第 4 项：卡片上一键删除，无需进二级菜单 */
       case 'quickDelItem': {
         e.stopPropagation();
         const it = state.items.find(x => x.id === t.dataset.id);
-        if (it) { track('del', `删除「${it.name}」`); state.items = state.items.filter(x => x.id !== it.id); render(); toast(`已删除「${it.name}」`); }
+        if (it) openConfirm({
+          title: '删除食材？', subtitle: '删除后不可恢复',
+          body: `<div class="confirm-item">将从冰箱移除「<b>${esc(it.name)}</b>」。</div>`,
+          act: 'confirmDelItem', data: { id: it.id }, confirmText: '确认删除'
+        });
         break;
       }
       case 'moveItem': {
@@ -2006,34 +2243,38 @@ function bindEvents() {
         d.shelves.splice(si, 1);
         refreshManualModel(); toast(`已删除：${sh.name}`); break;
       }
-      /* 第 6 项：切换冰箱样式，按预设重建门（保留柜内层与其食材） */
+      /* 第八轮第 3 项：切换样式按真实构造重建分区（含中间变温带），结构变化清空旧食材 */
       case 'setFridgeStyle': {
         state.fridge.style = t.dataset.v;
-        const plan = styleDoorPlan(t.dataset.v);
-        if (plan) {
-          /* 门储物格内食材一并清除（结构变化），柜内层不动 */
-          state.fridge.compartments.forEach(c => {
-            (c.doors || []).forEach(d => (d.shelves || []).forEach(sh => {
-              state.items = state.items.filter(i => i.shelf !== sh.id);
-            }));
-          });
-          const allDoors = [];
-          plan.forEach((p, i) => {
-            allDoors.push({
-              id: uid('door_'),
-              name: p.side === 'left' ? '左门' : p.side === 'right' ? '右门' : (i === 0 ? '主门' : `门${i + 1}`),
-              side: p.side, hinge: p.hinge,
-              shelves: [
-                { id: uid('dsh_'), name: '上门格', note: '' },
-                { id: uid('dsh_'), name: '下门格', note: '' }
-              ]
-            });
-          });
-          /* 单开门/对开门/四门都归到第一个分区承载展示 */
-          state.fridge.compartments[0].doors = allDoors;
-          state.fridge.compartments.slice(1).forEach(c => { c.doors = []; });
+        const compPlan = styleCompPlan(t.dataset.v);
+        if (compPlan) {
+          state.fridge.compartments = compPlan;
+          state.items = [];
+          ui.fridgeOpen = false; ui.focusComp = null;
+          toast(`已切换：${styleLabel(t.dataset.v)} · 结构已重建，请重新录入食材`);
+        } else {
+          toast(`已切换：${styleLabel(t.dataset.v)}`);
         }
-        refreshManualModel(); toast(`已切换：${styleLabel(t.dataset.v)}`); break;
+        refreshManualModel(); break;
+      }
+      /* 第 4 项：分区上下移动（中间层可移到中间） */
+      case 'moveComp': {
+        const ci = Number(t.dataset.ci), dir = t.dataset.dir;
+        const arr = state.fridge.compartments;
+        const j = dir === 'up' ? ci - 1 : ci + 1;
+        if (j < 0 || j >= arr.length) break;
+        [arr[ci], arr[j]] = [arr[j], arr[ci]];
+        refreshManualModel(); toast(`已${dir === 'up' ? '上' : '下'}移分区`); break;
+      }
+      /* 新增分区可直接指定类型（含变温/软冻/零度保鲜），随后用上下移定位 */
+      case 'addCompTyped': {
+        const k = t.dataset.v || 'fridge';
+        const type = compTypeOf(k);
+        state.fridge.compartments.push({
+          id: uid('comp_'), name: type.label, type: k, temp: type.temp,
+          shelves: [{ id: uid('sh_'), name: '第一层', note: '' }], doors: []
+        });
+        refreshManualModel(); toast(`已新增${type.label}分区`); break;
       }
       /* 门的左右/门轴方向调整 */
       case 'setDoorSide': {
@@ -2093,6 +2334,40 @@ function bindEvents() {
         const list = state.kitchen[t.dataset.kind];
         const x = list.find(i => i.id === t.dataset.id);
         if (x) { x.on = !x.on; track('kit', `${x.on ? '拥有' : '移除'}${x.name}`); render(); }
+        break;
+      }
+      /* 第 9/10 项：点卡片进编辑弹窗 */
+      case 'editKit': openKitEditor(t.dataset.kind, t.dataset.id); break;
+      case 'saveKitEditor': {
+        const kind = t.dataset.kind, id = t.dataset.id;
+        const x = state.kitchen[kind].find(i => i.id === id);
+        if (x) {
+          const nm = $('#keName') && $('#keName').value.trim();
+          const qty = $('#keQty') && $('#keQty').value.trim();
+          const expRaw = $('#keExpiry') && $('#keExpiry').value;
+          if (nm) x.name = nm;
+          x.qty = qty || '';
+          if (expRaw !== undefined && expRaw !== '') {
+            x.remainingDays = Number(expRaw);
+          } else if (expRaw === '') {
+            delete x.remainingDays;
+          }
+          track('kit', `修改「${x.name}」`);
+          closeSheet(); render(); toast(`已保存「${x.name}」`);
+        }
+        break;
+      }
+      case 'askDelKit': openConfirm({
+        title: '删除物品？', subtitle: '损坏 / 用完后可从清单移除',
+        body: `<div class="confirm-item">将从厨房清单移除「<b>${esc((state.kitchen[t.dataset.kind].find(i=>i.id===t.dataset.id)||{}).name||'该物品')}</b>」。如以后再拥有，可点「＋添加」恢复。</div>`,
+        act: 'confirmDelKit', data: { kind: t.dataset.kind, id: t.dataset.id }, confirmText: '确认删除'
+      }); break;
+      case 'confirmDelKit': {
+        const kind = t.dataset.kind, id = t.dataset.id;
+        const x = state.kitchen[kind].find(i => i.id === id);
+        state.kitchen[kind] = state.kitchen[kind].filter(i => i.id !== id);
+        track('kit', `删除「${x ? x.name : '物品'}」`);
+        closeSheet(); render(); toast(x ? `已删除「${x.name}」` : '已删除');
         break;
       }
       case 'addKit':    openAddKit(); break;

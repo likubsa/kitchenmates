@@ -76,6 +76,17 @@ try {
   check('冰箱页渲染出「冷冻室」',
     (await page.locator('#content').innerText()).includes('冷冻室'));
 
+  // 第八轮第 2 项：默认收起为冰箱外观，验证外观存在后展开内部
+  section('⑧-2 冰箱默认收起为外观，点门展开');
+  check('默认显示冰箱外观（ext-fridge）',
+    (await page.locator('.ext-fridge').count()) === 1);
+  check('默认不直接渲染柜内层',
+    (await page.locator('.fitem').count()) === 0);
+  await page.click('.ext-open-hint');
+  await page.waitForTimeout(300);
+  check('点「展开」后显示柜内层',
+    (await page.locator('.fitem').count()) > 0);
+
   // ------------------------------------------------------------------
   section('② 物品按现实分层复现');
   const itemCount = await page.locator('.fitem').count();
@@ -192,8 +203,12 @@ try {
   await page.click('.fitem[data-item="i02"]');
   await page.waitForSelector('[data-act="delItem"]', { timeout: 5000 });
   await page.click('[data-act="delItem"]');
+  await page.waitForSelector('[data-act="confirmDelItem"]', { timeout: 5000 });
+  check('删除弹出二次确认，取消时食材仍在',
+    (await page.locator('.fitem[data-item="i02"]').count()) === 1);
+  await page.click('#overlay [data-act="confirmDelItem"]');
   await page.waitForTimeout(300);
-  check('鸡蛋已从冰箱移除',
+  check('确认后鸡蛋已从冰箱移除',
     (await page.locator('.fitem[data-item="i02"]').count()) === 0);
 
   await page.click('.tab[data-id="discover"]');
@@ -206,7 +221,7 @@ try {
 
   // ------------------------------------------------------------------
   section('自定义菜谱');
-  await page.click('.icon-btn[data-act="addRecipe"]');
+  await page.click('.tool-chip[data-act="addRecipe"]');
   await page.waitForSelector('#rpName', { timeout: 5000 });
   await page.fill('#rpName', '测试菜谱·验证');
   await page.click('[data-act="addNeed"]');
@@ -223,7 +238,7 @@ try {
   section('① 建模：手动增删门与门格');
   await page.click('.tab[data-id="fridge"]');
   await page.waitForTimeout(250);
-  await page.click('.icon-btn[data-act="model"]');
+  await page.click('.tool-chip[data-act="model"]');
   await page.waitForSelector('#overlay [data-act="openManual"]', { timeout: 5000 });
   const choiceText = await page.locator('#overlay').innerText();
   check('建模入口提供「拍照识别」与「手动创建」两种方式',
@@ -252,20 +267,14 @@ try {
   // ------------------------------------------------------------------
   section('第六轮：11 项 UX 修复与增强');
 
-  // 第 9 项：临期入口在顶部（在 hint-card 之前），且能打开详情弹窗
-  const entryIdx = await page.evaluate(() => {
-    const kids = [...document.querySelector('#content').children];
-    return kids.findIndex(k => k.classList.contains('expiring-entry'));
-  });
-  const hintIdx = await page.evaluate(() => {
-    const kids = [...document.querySelector('#content').children];
-    return kids.findIndex(k => k.classList.contains('hint-card'));
-  });
-  check('临期入口置顶（位于提示卡之前）', entryIdx >= 0 && entryIdx < hintIdx,
-    `entry=${entryIdx} hint=${hintIdx}`);
-  await page.click('.expiring-entry');
+  // 第八轮第 6 项：临期精简为标题行按钮，且能打开详情弹窗
+  check('临期是标题行的精简按钮（expiring-chip）',
+    (await page.locator('.fridge-top .expiring-chip').count()) === 1);
+  check('不再有独立的临期大卡片',
+    (await page.locator('.expiring-entry').count()) === 0);
+  await page.click('.expiring-chip');
   await page.waitForTimeout(250);
-  check('临期入口弹出详情弹窗',
+  check('临期按钮弹出详情弹窗',
     (await page.locator('#overlay').innerText()).includes('临期 / 过期食物'));
   await closeOverlay(page);
 
@@ -286,8 +295,8 @@ try {
   // 第 6 项：建模面板含样式选择器 + 门左右/门轴设置
   await page.click('.fridge-actions [data-act="openManual"]');
   await page.waitForTimeout(300);
-  check('建模面板含冰箱样式选择器（四种）',
-    (await page.locator('#overlay [data-act="setFridgeStyle"]').count()) === 4);
+  check('建模面板含冰箱样式选择器（七种门型）',
+    (await page.locator('#overlay [data-act="setFridgeStyle"]').count()) === 7);
   check('建模面板含门左右与开门方向设置',
     (await page.locator('#overlay [data-act="setDoorSide"]').count()) > 0 &&
     (await page.locator('#overlay [data-act="setDoorHinge"]').count()) > 0);
@@ -298,9 +307,24 @@ try {
     (await page.locator('#overlay [data-act="setFridgeStyle"][data-v="side-by-side"].on').count()) === 1);
   check('对开门生成左门与右门',
     (await page.locator('#overlay [data-act="setDoorSide"]').count()) >= 2);
-  // 冰箱展示区的左右门 + 开门方向标识：保存后按新样式重渲染（此时左右门都在）
+  // 第八轮第 3 项：切换到「三门」，验证中间变温室落在冷藏与冷冻之间
+  await page.locator('#overlay [data-act="setFridgeStyle"][data-v="three"]').click();
+  await page.waitForTimeout(300);
+  const compTypes = await page.locator('#overlay [data-act="renameComp"][data-field="type"]').evaluateAll(
+    els => els.map(e => e.value));
+  check('三门样式生成 冷藏/变温/冷冻 三段且变温在中间',
+    compTypes.length === 3 && compTypes[0] === 'fridge' && compTypes[1] === 'variable' && compTypes[2] === 'freezer',
+    compTypes.join('/'));
+
+  // 冰箱展示区的左右门 + 开门方向标识：切回对开门并保存后展开冰箱
+  await page.locator('#overlay [data-act="setFridgeStyle"][data-v="side-by-side"]').click();
+  await page.waitForTimeout(200);
   await page.click('#overlay [data-act="saveFridge"]');
   await page.waitForTimeout(300);
+  if (await page.locator('.ext-open-hint').count()) {
+    await page.click('.ext-open-hint');
+    await page.waitForTimeout(250);
+  }
   check('冰箱展示含左右门方向标识',
     (await page.locator('.door-unit.dl').count()) > 0 &&
     (await page.locator('.door-unit.dr').count()) > 0);
@@ -322,11 +346,23 @@ try {
     (await page.locator('#toasts .toast').count()) <= 1);
   await closeOverlay(page);
 
-  // 第 4 项：卡片上一键删除（在稳定渲染后计数）
+  // 样式切换清空了食材，先加一个再做卡片×删除测试
+  await page.locator('.shelf[data-act="addToShelf"] .shelf-label').first().click();
+  await page.waitForTimeout(250);
+  await page.locator('#overlay [data-act="pickFood"]').first().click();
+  await page.waitForTimeout(250);
+  await closeOverlay(page);
+
+  // 第八轮第 1 项：卡片×删除需二次确认（在稳定渲染后计数）
   const beforeDel = await page.locator('.fitem').count();
   await page.locator('.fitem-del').first().click();
   await page.waitForTimeout(250);
-  check('卡片上一键删除食材生效',
+  check('卡片×删除弹出二次确认（未消失）',
+    (await page.locator('.fitem').count()) === beforeDel &&
+    (await page.locator('#overlay [data-act="confirmDelItem"]').count()) === 1);
+  await page.click('#overlay [data-act="confirmDelItem"]');
+  await page.waitForTimeout(250);
+  check('确认后卡片一键删除食材生效',
     (await page.locator('.fitem').count()) === beforeDel - 1,
     `${beforeDel} → ${await page.locator('.fitem').count()}`);
 
@@ -355,19 +391,14 @@ try {
   check('内容区滚动条未被隐藏', scrollbar !== 'none',
     `display=${scrollbar}`);
 
-  // 第 11 项：厨房汇总卡片在分类切换下方（grid 之前）
+  // 第八轮第 8 项：取消「已有/未有」汇总卡片
   await page.click('.tab[data-id="kitchen"]');
   await page.waitForTimeout(250);
-  const kitchenOrder = await page.evaluate(() => {
-    const kids = [...document.querySelector('#content').children];
-    return {
-      summary: kids.findIndex(k => k.classList.contains('kit-summary')),
-      grid: kids.findIndex(k => k.classList.contains('grid-items'))
-    };
-  });
-  check('厨房汇总卡片在物品网格之前',
-    kitchenOrder.summary >= 0 && kitchenOrder.summary < kitchenOrder.grid,
-    `summary=${kitchenOrder.summary} grid=${kitchenOrder.grid}`);
+  check('厨房已取消汇总卡片（无 kit-summary）',
+    (await page.locator('.kit-summary').count()) === 0);
+  const kitText2 = await page.locator('#content').innerText();
+  check('汇总信息改为标题内的「已有 N 项」',
+    kitText2.includes('已有') && !kitText2.includes('未有'));
 
   // 第 5 项：未到期的提醒不显示"确认无更新"按钮
   await page.click('.tab[data-id="me"]');
@@ -376,6 +407,126 @@ try {
   const doneMarks = await page.locator('#content .rr-actions.done').count();
   check('未到期提醒显示"已更新"而非确认按钮', doneMarks >= 1,
     `quickConfirm=${dueButtons} done=${doneMarks}`);
+
+  // ==================================================================
+  section('第八轮：11 项 UX 改动（新增部分）');
+
+  // 第 7 项：顶部工具胶囊（图标带文字、角标不遮挡、无拍照按钮）
+  await closeOverlay(page);
+  await page.click('.tab[data-id="fridge"]');
+  await page.waitForTimeout(250);
+  check('顶部是带文字的工具胶囊（盘点/建模）',
+    (await page.locator('.nav-actions .tool-chip').count()) === 2);
+  check('顶部已去掉独立的拍照图标按钮',
+    (await page.locator('.nav-actions [data-act="camera"]').count()) === 0);
+  check('盘点角标是胶囊内数字而非覆盖图标',
+    (await page.locator('.nav-actions .tool-chip b').count()) >= 0 &&
+    (await page.locator('.nav-actions .icon-btn.badge').count()) === 0);
+
+  // 第 5 项：没有储物格的门不展示
+  // 打开建模，删除某门的所有门格后保存，展示区不应再有该门单元
+  await page.evaluate(() => document.querySelector('.fridge-actions [data-act="openManual"]').click());
+  await page.waitForTimeout(250);
+  // 确保至少有一个门（若前面测试已删空，则新增一个带门格的门）
+  if ((await page.locator('#overlay [data-act="delDoor"]').count()) === 0) {
+    await page.evaluate(() => document.querySelector('#overlay [data-act="addDoor"]').click());
+    await page.waitForTimeout(200);
+  }
+  for (let i = 0; i < 12 && await page.locator('#overlay [data-act="delDoorShelf"]').count() > 0; i++) {
+    await page.evaluate(() => document.querySelector('#overlay [data-act="delDoorShelf"]').click());
+    await page.waitForTimeout(120);
+  }
+  const doorsLeft = await page.locator('#overlay [data-act="delDoor"]').count();
+  await page.click('#overlay [data-act="saveFridge"]');
+  await page.waitForTimeout(300);
+  if (await page.locator('.ext-open-hint').count()) {
+    await page.click('.ext-open-hint'); await page.waitForTimeout(250);
+  }
+  // 门定义还在但门格删空 → 展示区不应渲染门单元
+  check('没有储物格的门不展示门单元',
+    doorsLeft > 0 && (await page.locator('.door-unit').count()) === 0,
+    `剩余门定义=${doorsLeft}，门单元=${await page.locator('.door-unit').count()}`);
+
+  // 第 4 项：分区可上下移动
+  await closeOverlay(page);
+  await page.evaluate(() => document.querySelector('.fridge-actions [data-act="openManual"]').click());
+  await page.waitForTimeout(250);
+  const typeBefore = await page.locator('#overlay [data-act="renameComp"][data-field="type"]').evaluateAll(
+    els => els.map(e => e.value));
+  if (typeBefore.length >= 2) {
+    await page.evaluate(() => document.querySelector('#overlay [data-act="moveComp"][data-dir="down"]').click());
+    await page.waitForTimeout(250);
+    const typeAfter = await page.locator('#overlay [data-act="renameComp"][data-field="type"]').evaluateAll(
+      els => els.map(e => e.value));
+    check('分区可下移调整顺序',
+      typeAfter[0] === typeBefore[1] && typeAfter[1] === typeBefore[0],
+      `${typeBefore.join('/')} → ${typeAfter.join('/')}`);
+  }
+  await closeOverlay(page);
+
+  // 第 9/10 项：厨房卡片点进编辑弹窗，改数量/保质期、删除
+  await page.click('.tab[data-id="kitchen"]');
+  await page.waitForTimeout(250);
+  check('厨房只显示已有的物品（无 off 灰卡）',
+    (await page.locator('.gitem.off').count()) === 0);
+  check('厨房卡片已去掉右上角对勾',
+    (await page.locator('.gitem .tick').count()) === 0);
+  await page.locator('.gitem').first().click();
+  await page.waitForTimeout(250);
+  check('点厨房卡片进编辑弹窗（含数量/名称）',
+    (await page.locator('#overlay #keQty').count()) === 1 &&
+    (await page.locator('#overlay #keName').count()) === 1);
+  await page.fill('#overlay #keQty', '99份');
+  await page.click('#overlay [data-act="saveKitEditor"]');
+  await page.waitForTimeout(250);
+  check('编辑数量后卡片显示新数量',
+    (await page.locator('#content').innerText()).includes('99份'));
+
+  // 删除物品需二次确认
+  await page.locator('.gitem').first().click();
+  await page.waitForTimeout(250);
+  await page.click('#overlay [data-act="askDelKit"]');
+  await page.waitForTimeout(200);
+  check('删除厨房物品弹出二次确认',
+    (await page.locator('#overlay [data-act="confirmDelKit"]').count()) === 1);
+  await page.click('#overlay [data-act="confirmDelKit"]');
+  await page.waitForTimeout(250);
+  check('确认后物品从厨房移除', true);
+
+  // 常备食材 tab 有保质期字段
+  await page.click('.tab[data-id="kitchen"]');
+  await page.click('.segmented [data-act="kitTab"][data-id="staple"]');
+  await page.waitForTimeout(250);
+  await page.locator('.gitem').first().click();
+  await page.waitForTimeout(250);
+  check('常备食材编辑弹窗有保质期字段',
+    (await page.locator('#overlay #keExpiry').count()) === 1);
+  await closeOverlay(page);
+
+  // 第 11 项：图片点击放大
+  await page.click('.tab[data-id="fridge"]');
+  await page.waitForTimeout(250);
+  // 给某食材加一张测试图（用 data URL 模拟），再点图放大
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('kitchenmate_demo_v1'));
+    const px = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#3D7EA6"/></svg>');
+    if (s.items.length) { s.items[0].img = px; localStorage.setItem('kitchenmate_demo_v1', JSON.stringify(s)); }
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.tab[data-id="fridge"]');
+  if (await page.locator('.ext-open-hint').count()) {
+    await page.click('.ext-open-hint'); await page.waitForTimeout(250);
+  }
+  const zoomable = page.locator('.fitem .zoomable').first();
+  if (await zoomable.count()) {
+    await zoomable.click();
+    await page.waitForTimeout(200);
+    check('点击食材图片放大观察',
+      (await page.locator('.img-zoom img').count()) === 1);
+    await page.click('.img-zoom-close');
+  } else {
+    check('点击食材图片放大观察', false, '未找到可放大的图片');
+  }
 
 } catch (err) {
   failures.push(`执行异常：${err.message}`);

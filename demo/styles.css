@@ -1187,6 +1187,124 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
 .ks-cell.muted span { color:#8E9AA3; }
 .ks-desc { flex:1; font-size:11.5px; color:#A6522B; font-weight:600; text-align:right; }
 
+/* ==================== 第八轮：11 项 UX 改动 ==================== */
+
+/* 7. 顶部工具胶囊：图标带文字，角标为文字旁小数字，不遮挡图标 */
+.tool-chip {
+  display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 11px;
+  border-radius:18px; background:var(--surface); border:1px solid var(--line);
+  font-size:12px; font-weight:600; color:var(--ink); cursor:pointer;
+  box-shadow:var(--sh-1); transition:.16s var(--ease); white-space:nowrap;
+}
+.tool-chip:active { transform:scale(.95); }
+.tool-chip svg { width:15px; height:15px; stroke:var(--ink); fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.tool-chip.accent { background:var(--ink); border-color:var(--ink); }
+.tool-chip.accent svg, .tool-chip.accent span { stroke:#fff; color:#fff; }
+.tool-chip b { min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--accent); color:#fff;
+  font-size:10px; font-weight:700; display:grid; place-items:center; }
+.tool-chip.has-dot { border-color:#E5B48C; }
+
+/* 2. 收起态冰箱外观 */
+.fridge-top-actions { display:flex; align-items:center; gap:7px; }
+.expiring-chip {
+  display:inline-flex; align-items:center; gap:3px; height:26px; padding:0 9px;
+  border-radius:14px; background:#F3F1EC; border:1px solid var(--line);
+  font-size:11px; font-weight:600; color:#8A7A62; cursor:pointer; white-space:nowrap;
+}
+.expiring-chip svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2; }
+.expiring-chip.has { background:#FFF0E2; border-color:#EBC59C; color:#B4512C; }
+.expiring-chip b { font-size:12px; font-weight:800; }
+.ext-stage { display:flex; flex-direction:column; align-items:center; padding:14px 0 6px; }
+.ext-fridge {
+  width:min(280px,78vw); padding:9px; border-radius:16px;
+  background:linear-gradient(155deg,#FBFAF7,#EDEAE2);
+  border:1px solid #D8D2C6;
+  box-shadow:0 10px 26px rgba(60,50,35,.16), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.ext-body { display:flex; flex-direction:column; gap:5px; }
+.ext-fridge.style-side-by-side .ext-body,
+.ext-fridge.style-four .ext-body,
+.ext-fridge.style-french .ext-body { flex-direction:row; }
+.ext-door {
+  position:relative; flex:1; min-height:92px; border-radius:8px; cursor:pointer;
+  background:linear-gradient(160deg,#FFFFFF,#F0EEE8);
+  border:1px solid #D5CFC3; box-shadow:inset 0 1px 3px rgba(0,0,0,.04), 0 2px 5px rgba(0,0,0,.06);
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+  padding:12px 22px; text-align:left; transition:.18s var(--ease); gap:3px;
+}
+.ext-door:active { transform:scale(.98); background:#F7F5F0; }
+.ext-type-freezer { background:linear-gradient(160deg,#F2F7FB,#E2ECF4); border-color:#C6D6E4; }
+.ext-type-variable, .ext-type-soft_freeze, .ext-type-chiller_0c { background:linear-gradient(160deg,#F3F1FA,#E8E4F4); border-color:#D3CCE8; }
+.ext-type-crisper { background:linear-gradient(160deg,#F1F7EE,#E4EFDF); border-color:#CBDDC2; }
+.ext-door-name { font-size:13px; font-weight:700; color:var(--ink); }
+.ext-door-temp { font-size:11px; color:#8A7A62; font-weight:600; }
+.ext-door-meta { font-size:10px; color:#A79B88; margin-top:2px; }
+.ext-handle { position:absolute; right:7px; top:26px; width:4px; height:34px; border-radius:3px; background:linear-gradient(#C9C2B4,#AAA294); }
+.ext-handle.low { top:auto; bottom:20px; }
+.ext-snow { position:absolute; right:9px; top:8px; font-size:12px; color:#7BA6C8; }
+.ext-open-hint {
+  margin-top:12px; display:inline-flex; align-items:center; gap:6px;
+  padding:8px 14px; border-radius:18px; border:1px dashed #C9C0AE; background:#FAF8F4;
+  font-size:12px; font-weight:600; color:#8A7A62; cursor:pointer;
+}
+.ext-open-hint svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.9; }
+.ext-legend { display:flex; justify-content:space-between; gap:8px; margin-top:10px; font-size:11px; color:var(--muted); }
+.ext-legend span { display:inline-flex; align-items:center; gap:4px; }
+.ext-legend svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:1.9; }
+.ext-legend b { color:#B4512C; }
+.fridge-collapse {
+  display:inline-flex; align-items:center; gap:4px; padding:0 12px; height:32px;
+  border-radius:16px; border:1px solid var(--line); background:var(--surface);
+  font-size:12px; font-weight:600; color:var(--ink); cursor:pointer;
+}
+.fridge-collapse svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; }
+.focus-comp { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* 3/4. 按类型新增分区 + 上下移动 */
+.comp-add-types { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 12px; }
+.cat-add {
+  display:inline-flex; align-items:center; gap:5px; padding:6px 10px;
+  border-radius:14px; border:1px solid var(--line); background:var(--surface);
+  font-size:11.5px; font-weight:600; color:var(--ink); cursor:pointer;
+}
+.cat-add:active { transform:scale(.95); }
+.cat-add .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+.cat-add small { font-size:9.5px; color:var(--muted); font-weight:500; }
+.mv-btn {
+  width:26px; height:28px; flex:none; border-radius:7px; border:1px solid var(--line);
+  background:var(--surface); cursor:pointer; display:grid; place-items:center; padding:0;
+}
+.mv-btn:disabled { opacity:.3; cursor:default; }
+.mv-btn svg { width:13px; height:13px; stroke:var(--ink); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+
+/* 1. 二次确认 */
+.confirm-box { padding:6px 2px; }
+.confirm-item { font-size:13.5px; line-height:1.6; color:var(--ink); }
+.confirm-item b { color:#B4512C; }
+.btn.danger { background:#C2463C; border-color:#C2463C; color:#fff; }
+.danger-text { color:#C2463C !important; }
+
+/* 9/10. 厨房编辑弹窗 */
+.kit-photo-view { display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:14px; }
+.kit-photo-view .thumb { width:120px; height:120px; }
+.zoomable { cursor:zoom-in; position:relative; }
+.zoomable::after {
+  content:'⌕'; position:absolute; right:-3px; bottom:-3px; width:18px; height:18px;
+  border-radius:50%; background:rgba(31,27,22,.72); color:#fff; font-size:14px; line-height:18px; text-align:center;
+}
+
+/* 11. 图片放大全屏 */
+.img-zoom {
+  position:absolute; inset:0; background:rgba(20,18,16,.94);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:30px 20px; cursor:zoom-out; z-index:5;
+}
+.img-zoom img { max-width:100%; max-height:78%; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.5); }
+.img-zoom-close { position:absolute; top:20px; right:20px; width:40px; height:40px; border-radius:50%;
+  border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.1); cursor:pointer; display:grid; place-items:center; }
+.img-zoom-close svg { width:20px; height:20px; stroke:#fff; fill:none; stroke-width:2; }
+.img-zoom-tip { margin-top:18px; font-size:12px; color:rgba(255,255,255,.6); }
+
 /* 响应式 */
 @media (max-width: 1000px) {
   .stage { grid-template-columns:1fr; padding:24px 16px 40px; }

@@ -32,12 +32,28 @@ const RECIPE_CAT = {
    - double     双开门（上下冷藏+冷冻，各自一扇门）
    - four       十字四门（上左右 + 下左右）
 */
+/* 第八轮：按 GB/T 8059 与主流机型补齐 7 种门型 */
 const FRIDGE_STYLES = [
-  { k: 'single',      label: '单开门',      doors: '一扇主门',     hint: '设门轴在左或在右' },
-  { k: 'side-by-side',label: '对开门',      doors: '左右两扇',     hint: '左门左开、右门右开' },
-  { k: 'double',      label: '双开门',      doors: '上下各一扇',   hint: '冷藏门 + 冷冻门' },
-  { k: 'four',        label: '十字四门',    doors: '上左右下左右', hint: '上层对开 + 下层对开' }
+  { k: 'single',      label: '单开门',      doors: '一扇主门',     hint: '多为纯冷藏，顶部带小冷冻仓' },
+  { k: 'double',      label: '上下双门',    doors: '上冷藏下冷冻', hint: '最常见的 200~400L 机型' },
+  { k: 'three',       label: '三门',        doors: '上中下三扇',   hint: '中门是变温室 / 软冷冻（用户说的“中间那层”）' },
+  { k: 'side-by-side',label: '对开门',      doors: '左右两扇',     hint: '左冷冻、右冷藏，中间有竖梁' },
+  { k: 'four',        label: '十字四门',    doors: '上左右下左右', hint: '上部对开通透冷藏 + 下部六抽屉冷冻' },
+  { k: 'french',      label: '法式多门',    doors: '上对开下抽屉', hint: '上部对开冷藏 + 下部大抽屉冷冻' },
+  { k: 'japanese',    label: '日式多门',    doors: '多室多抽屉',   hint: '冷藏/制冰/速冻/冷冻/果蔬分层' }
 ];
+/* 间室类型：变温、软冻、零度保鲜、果蔬室按国标区分，不混为一谈 */
+const COMPARTMENT_TYPES = [
+  { k: 'fridge',      label: '冷藏室',   temp: '2~6°C',   color: '#5B8C5A', freeze: false },
+  { k: 'variable',    label: '变温室',   temp: '-18~8°C', color: '#7A8FB5', freeze: true  },
+  { k: 'soft_freeze', label: '软冷冻',   temp: '-7°C',    color: '#6E93B8', freeze: false },
+  { k: 'chiller_0c',  label: '零度保鲜', temp: '0°C',     color: '#5F9EA0', freeze: false },
+  { k: 'freezer',     label: '冷冻室',   temp: '-18°C',   color: '#3D7EA6', freeze: true  },
+  { k: 'crisper',     label: '果蔬室',   temp: '3~8°C',   color: '#7A9E4F', freeze: false }
+];
+function compTypeOf(k) {
+  return COMPARTMENT_TYPES.find(t => t.k === k) || COMPARTMENT_TYPES[0];
+}
 const DOOR_SIDES = [
   { k: 'left',  label: '左门' },
   { k: 'right', label: '右门' },
