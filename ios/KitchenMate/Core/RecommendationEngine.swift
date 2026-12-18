@@ -232,4 +232,62 @@ struct RecommendationEngine {
             return matches.filter { $0.isAlmostReady }
         }
     }
+
+    // MARK: - 模糊搜索
+
+    /// 多关键词模糊检索：空格分词后，每个词都必须命中（AND 语义）。
+    /// 命中范围：菜名、分类、所需食材名、四段详情文本。
+    /// 例："西兰花 汤" → 同时含"西兰花"与"汤/汤品"的菜谱。
+    /// 搜索不涉及数据库与网络，是纯函数，可独立单测。
+    func search(query: String, in recipes: [Recipe]) -> [Recipe] {
+        let tokens = Self.tokenize(query)
+        guard !tokens.isEmpty else { return recipes }
+        return recipes.filter { recipe in
+            let haystack = Self.searchableText(for: recipe)
+            return tokens.allSatisfy { token in
+                haystack.contains(token)
+            }
+        }
+    }
+
+    /// 按搜索词过滤已排序的匹配结果，保留推荐排序。
+    func search(query: String, in matches: [RecipeMatch]) -> [RecipeMatch] {
+        let tokens = Self.tokenize(query)
+        guard !tokens.isEmpty else { return matches }
+        return matches.filter { match in
+            var haystack = Self.searchableText(for: match.recipe)
+            // 把匹配结果里的可得/缺失食材也纳入，便于"用现有食材搜菜"
+            haystack += match.availableIngredients.joined(separator: " ")
+            haystack += match.missingIngredients.joined(separator: " ")
+            return tokens.allSatisfy { haystack.contains($0) }
+        }
+    }
+
+    /// 空白分词（兼容中英文空格与换行），统一转小写便于与语料匹配。
+    private static func tokenize(_ query: String) -> [String] {
+        query.lowercased()
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+    }
+
+    /// 一条菜谱可检索的全部文本：名称、分类、食材、厨具、四段详情。
+    static func searchableText(for recipe: Recipe) -> String {
+        var parts: [String] = [recipe.name, recipe.category.displayName, recipe.difficulty]
+        parts.append(contentsOf: recipe.ingredients.map(\.name))
+        parts.append(contentsOf: recipe.tools.map(\.name))
+        parts.append(contentsOf: recipe.steps.map(\.detail))
+        if !recipe.detailJSON.isEmpty,
+           let data = recipe.detailJSON.data(using: .utf8),
+           let detail = try? JSONDecoder().decode(RecipeDetail.self, from: data) {
+            parts.append(detail.description)
+            parts.append(detail.categoryLabel)
+            parts.append(contentsOf: detail.ingredients.map(\.name))
+            parts.append(contentsOf: detail.optionalIngredients.map(\.name))
+            parts.append(contentsOf: detail.prep.map(\.text))
+            parts.append(contentsOf: detail.ratios.flatMap(\.parts))
+            parts.append(contentsOf: detail.cooking.map(\.text))
+            parts.append(contentsOf: detail.notes)
+        }
+        return parts.joined(separator: " ").lowercased()
+    }
 }

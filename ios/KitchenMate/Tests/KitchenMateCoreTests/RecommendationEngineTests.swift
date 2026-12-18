@@ -232,4 +232,33 @@ final class RecommendationEngineTests: XCTestCase {
         XCTAssertEqual(engine.apply(.category(.dish), to: matches).count, 2)
         XCTAssertEqual(engine.apply(.category(.soup), to: matches).count, 0)
     }
+
+    // MARK: - 模糊搜索
+
+    func testSearchByRecipeName() {
+        let broccoli = makeRecipe(name: "蒜蓉西兰花", ingredients: [])
+        let soup = makeRecipe(name: "番茄蛋汤", ingredients: [])
+        XCTAssertEqual(engine.search(query: "西兰花", in: [broccoli, soup]).map(\.name), ["蒜蓉西兰花"])
+    }
+
+    func testSearchByIngredient() {
+        let withBroccoli = makeRecipe(name: "清炒时蔬", ingredients: [("西兰花", .fridge)])
+        let without = makeRecipe(name: "红烧肉", ingredients: [("五花肉", .fridge)])
+        XCTAssertEqual(engine.search(query: "西兰花", in: [withBroccoli, without]).map(\.name), ["清炒时蔬"])
+    }
+
+    func testSearchMultiTokenAndSemantics() {
+        // “西兰花 汤”：两个词都要命中（分别来自食材与详情分类）
+        let target = makeRecipe(name: "家常汤", ingredients: [("西兰花", .fridge)])
+        let onlyBroccoli = makeRecipe(name: "清炒西兰花", ingredients: [])
+        let onlySoup = makeRecipe(name: "紫菜汤", ingredients: [])
+        let found = engine.search(query: "西兰花 汤", in: [target, onlyBroccoli, onlySoup])
+        XCTAssertEqual(found.map(\.name), ["家常汤"])
+    }
+
+    func testSearchIsCaseInsensitiveAndEmptyQueryReturnsAll() {
+        let a = makeRecipe(name: "Tomato Soup", ingredients: [])
+        XCTAssertEqual(engine.search(query: "tomato", in: [a]).count, 1)
+        XCTAssertEqual(engine.search(query: "  ", in: [a]).count, 1)
+    }
 }

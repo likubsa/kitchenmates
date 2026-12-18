@@ -406,21 +406,37 @@ final class KitchenItem {
     /// 图片替换时间，用于展示「上次更新图片」
     var imageUpdatedAt: Date?
 
+    /// 剩余保质期天数。nil 表示未设置（如厨具、多数调味品无需保质期）。
+    /// 常备食材（米面粮油）可设置，临期时厨房页会提示。
+    var remainingDays: Int?
+    /// 保质期最近一次更新时间
+    var expiryUpdatedAt: Date?
+
     init(uuid: UUID = UUID(),
          name: String,
          kind: KitchenItemKind,
          isOwned: Bool = true,
          quantityText: String = "",
-         imagePath: String? = nil) {
+         imagePath: String? = nil,
+         remainingDays: Int? = nil) {
         self.uuid = uuid
         self.name = name
         self.kind = kind
         self.isOwned = isOwned
         self.quantityText = quantityText
         self.imagePath = imagePath
+        self.remainingDays = remainingDays
+        self.expiryUpdatedAt = remainingDays == nil ? nil : Date()
     }
 
     var hasImage: Bool { imagePath != nil }
+
+    /// 已过期
+    var isExpired: Bool { guard let d = remainingDays else { return false }; return d < 0 }
+    /// 临期（0~2 天）
+    var isExpiringSoon: Bool { guard let d = remainingDays else { return false }; return d >= 0 && d <= 2 }
+    /// 设置了保质期且临期或过期
+    var hasExpiryWarning: Bool { remainingDays != nil && (isExpired || isExpiringSoon) }
 }
 
 enum KitchenItemKind: String, Codable, CaseIterable, Identifiable {

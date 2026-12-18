@@ -111,6 +111,7 @@ struct FoodItemEditorSheet: View {
                            item.shelf?.uuid != target.uuid {
                             store.move(item: item, to: target)
                         }
+                        store.flash("已更新「\(item.name)」")
                         dismiss()
                     }
                 }
@@ -147,6 +148,7 @@ struct AddFoodItemSheet: View {
     @State private var name = ""
     @State private var quantity: Double = 1
     @State private var category: FoodCategory = .vegetable
+    @State private var days = 7
     @State private var searchText = ""
 
     private let library: [(String, FoodCategory)] = [
@@ -177,10 +179,18 @@ struct AddFoodItemSheet: View {
                             Text(c.displayName).tag(c)
                         }
                     }
+                    Stepper(value: $days, in: 0...365) {
+                        HStack {
+                            Text("保质期")
+                            Spacer()
+                            Text(days == 0 ? "今天到期" : "\(days) 天")
+                                .foregroundStyle(days <= 2 ? Theme.warning : Theme.ink)
+                        }
+                    }
                 } header: {
                     Text("自定义新增")
                 } footer: {
-                    Text("将添加到：\(shelf.compartment?.name ?? "") · \(shelf.name)")
+                    Text("将添加到：\(shelf.compartment?.name ?? "") · \(shelf.name)。临期（≤2 天）会标橙提醒。")
                 }
 
                 Section("常用食材") {
@@ -236,8 +246,9 @@ struct AddFoodItemSheet: View {
                       category: itemCategory,
                       quantity: quantity,
                       unit: "份",
-                      remainingDays: 7,
+                      remainingDays: days,
                       to: shelf)
+        store.flash("已添加「\(trimmed)」到\(shelf.name)")
         dismiss()
     }
 }

@@ -112,5 +112,52 @@ struct MainTabView: View {
             .tag(AppTab.me)
         }
         .tint(Theme.accent)
+        // 全局建模/相机入口：统一挂载，避免子视图 dismiss 后无法弹出
+        .sheet(isPresented: $store.showingManualEditor) {
+            ManualModelEditor()
+        }
+        .sheet(item: $store.editingTemperatureFor) { comp in
+            TemperatureEditSheet(compartment: comp)
+        }
+        .sheet(item: $store.editingExpiryFor) { item in
+            KitchenExpirySheet(item: item)
+        }
+        .fullScreenCover(isPresented: $store.showingCameraGuide) {
+            CameraGuideView()
+        }
+        .fullScreenCover(isPresented: $store.showingCameraModeling) {
+            CameraCaptureView()
+        }
+        // 全局轻提示
+        .overlay(alignment: .top) {
+            if let msg = store.toastMessage {
+                ToastView(message: msg)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .animation(.easeOut(duration: 0.2), value: store.toastMessage)
+                    .task {
+                        try? await Task.sleep(nanoseconds: 2_200_000_000)
+                        if store.toastMessage == msg { store.toastMessage = nil }
+                    }
+            }
+        }
+    }
+}
+
+// MARK: - 全局轻提示视图
+
+struct ToastView: View {
+    let message: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.white)
+            Text(message)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Capsule().fill(Color.black.opacity(0.82)))
     }
 }

@@ -97,6 +97,20 @@ final class KitchenStore {
     var showingCheckin: InventoryKind?
     /// 正在为哪个厨具更换实物图片
     var showingImagePickerFor: KitchenItem?
+    /// 发现页搜索词（多关键词空格分隔，模糊匹配）
+    var searchText: String = ""
+    /// 全局轻提示（添加成功、保质期已更新等）
+    var toastMessage: String?
+    /// 手动建模编辑器是否呈现
+    var showingManualEditor = false
+    /// 拍照建模是否呈现（相机全屏）
+    var showingCameraModeling = false
+    /// 拍摄指导页是否呈现
+    var showingCameraGuide = false
+    /// 温度设置针对的分区
+    var editingTemperatureFor: FridgeCompartment?
+    /// 保质期编辑针对的厨房物品
+    var editingExpiryFor: KitchenItem?
 
     // MARK: 依赖
     let engine = RecommendationEngine()
@@ -226,11 +240,14 @@ final class KitchenStore {
         case .seasoning, .staple, .cookware:
             let target: KitchenItemKind = kind == .seasoning ? .seasoning : (kind == .staple ? .staple : .cookware)
             return kitchenItems.filter { $0.kind == target }.map { item in
-                CheckinEntry(
+                let expiryWarning: String? = item.isExpired
+                    ? "已过期 \(abs(item.remainingDays ?? 0)) 天"
+                    : item.isExpiringSoon ? "临期 \(item.remainingDays ?? 0) 天" : nil
+                return CheckinEntry(
                     id: item.uuid,
                     name: item.name,
                     location: item.quantityText.isEmpty ? (item.isOwned ? "在用" : "暂无") : "存余 \(item.quantityText)",
-                    warning: nil,
+                    warning: expiryWarning,
                     imagePath: item.imagePath
                 )
             }
@@ -268,14 +285,25 @@ final class KitchenStore {
         return engine.rank(recipes: recipes, snapshot: snapshot)
     }
 
-    /// 当前推荐结果（已按筛选过滤）
+    /// 当前推荐结果（先按搜索词模糊过滤，再按筛选过滤，保持既有排序）
     var matches: [RecipeMatch] {
-        engine.apply(recipeFilter.engineFilter, to: rankedMatches)
+        let base = searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? rankedMatches
+            : engine.search(query: searchText, in: rankedMatches)
+        return engine.apply(recipeFilter.engineFilter, to: base)
+    }
+
+    /// 是否处于搜索态
+    var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// 各筛选项下的数量，用于标签角标
     func count(for filter: RecipeFilter) -> Int {
-        engine.apply(filter.engineFilter, to: rankedMatches).count
+        let base = searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? rankedMatches
+            : engine.search(query: searchText, in: rankedMatches)
+        return engine.apply(filter.engineFilter, to: base).count
     }
 
     /// 临期与过期食材
@@ -314,6 +342,8 @@ final class KitchenStore {
         item.updatedAt = Date()
         modelContext.insert(item)
         save()
+        // 关键：内存态必须同步刷新，否则列表/推荐看不到刚添加的食材
+        reload()
         return item
     }
 
@@ -346,11 +376,38 @@ final class KitchenStore {
     }
 
     @discardableResult
-    func addKitchenItem(name: String, kind: KitchenItemKind, quantity: String = "") -> KitchenItem {
-        let item = KitchenItem(name: name, kind: kind, quantityText: quantity)
+    func addKitchenItem(name: String, kind: KitchenItemKind, quantity: String = "", remainingDays: Int? = nil) -> KitchenItem {
+        let item = KitchenItem(name: name, kind: kind, quantityText: quantity, remainingDays: remainingDays)
         modelContext.insert(item)
         save()
+        // 与 addItem 同理：刷新内存态，新增后立即出现在厨房清单
+        reload()
         return item
+    }
+
+    /// 更新常备食材/调味品的保质期（nil 表示清除保质期）
+    func updateExpiry(kitchenItem: KitchenItem, remainingDays: Int?) {
+        kitchenItem.remainingDays = remainingDays
+        kitchenItem.expiryUpdatedAt = Date()
+        kitchenItem.updatedAt = Date()
+        save()
+        reload()
+    }
+
+    /// 重命名厨房物品（自定义厨具/常备需可改名）
+    func rename(kitchenItem: KitchenItem, name: String, quantity: String) {
+        kitchenItem.name = name
+        kitchenItem.quantityText = quantity
+        kitchenItem.updatedAt = Date()
+        save()
+        reload()
+    }
+
+    /// 常备/调味品中临期或过期的条目
+    var expiringKitchenItems: [KitchenItem] {
+        kitchenItems
+            .filter { $0.hasExpiryWarning }
+            .sorted { ($0.remainingDays ?? 999) < ($1.remainingDays ?? 999) }
     }
 
     func delete(kitchenItem: KitchenItem) {
@@ -494,14 +551,31 @@ final class KitchenStore {
     func rename(compartment: FridgeCompartment, name: String, type: CompartmentType) {
         compartment.name = name
         compartment.type = type
-        compartment.temperatureRange = type == .freezer ? "-18°C" : "2~6°C"
+        // 只在温度从未被自定义时才跟随类型重置；已有自定义温度则保留
+        let defaults = type == .freezer ? "-18°C" : "2~6°C"
+        let legacyDefaults = ["-18°C", "2~6°C", "-18℃", "2~6℃"]
+        if legacyDefaults.contains(compartment.temperatureRange) {
+            compartment.temperatureRange = defaults
+        }
         save()
+        reload()
+    }
+
+    /// 修改分区温度设置（用户自定义文案，如 "0~4°C"）
+    func updateTemperature(compartment: FridgeCompartment, range: String) {
+        let trimmed = range.trimmingCharacters(in: .whitespacesAndNewlines)
+        compartment.temperatureRange = trimmed.isEmpty
+            ? (compartment.type == .freezer ? "-18°C" : "2~6°C")
+            : trimmed
+        save()
+        reload()
     }
 
     func rename(shelf: Shelf, name: String, note: String) {
         shelf.name = name
         shelf.note = note
         save()
+        reload()
     }
 
     // MARK: - 门与门格
@@ -552,6 +626,13 @@ final class KitchenStore {
     func rename(door: FridgeDoor, name: String) {
         door.name = name
         save()
+    }
+
+    // MARK: - 轻提示
+
+    /// 展示一条自动消失的轻提示。多次调用以最后一次为准。
+    func flash(_ message: String) {
+        toastMessage = message
     }
 
     // MARK: - 持久化

@@ -190,6 +190,14 @@ struct CompartmentView: View {
     let compartment: FridgeCompartment
     @Binding var draggingItem: FoodItem?
     @Binding var dropTarget: Shelf?
+    /// 折叠状态：空层默认收起，让一屏能看到更多分区；有货层始终显示。
+    @State private var showEmptyShelves = false
+    @State private var collapsed = false
+
+    private var nonEmptyShelves: [Shelf] {
+        compartment.shelves.sorted { $0.sortOrder < $1.sortOrder }
+            .filter { showEmptyShelves || !store.items(in: $0).isEmpty }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -198,32 +206,68 @@ struct CompartmentView: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color(hex: "5A7789"))
                 Spacer()
-                Text("\(compartment.temperatureRange) · \(slotCount)个储物位")
+                Button {
+                    store.editingTemperatureFor = compartment
+                } label: {
+                    Text(compartment.temperatureRange)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.cold)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.coldSoft))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("修改\(compartment.name)温度")
+                Text("\(slotCount)位")
                     .font(.system(size: 11))
                     .foregroundStyle(Color(hex: "8AA3B3"))
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) { collapsed.toggle() }
+                } label: {
+                    Image(systemName: collapsed ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color(hex: "8AA3B3"))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(collapsed ? "展开\(compartment.name)" : "收起\(compartment.name)")
             }
 
-            // 柜内层 + 门储物格 两列
-            HStack(alignment: .top, spacing: 8) {
-                VStack(spacing: 7) {
-                    ForEach(compartment.shelves.sorted { $0.sortOrder < $1.sortOrder }) { shelf in
-                        ShelfView(shelf: shelf,
-                                  compartment: compartment,
-                                  draggingItem: $draggingItem,
-                                  dropTarget: $dropTarget)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if !compartment.doors.isEmpty {
+            if !collapsed {
+                // 柜内层 + 门储物格 两列；空层默认隐藏
+                HStack(alignment: .top, spacing: 8) {
                     VStack(spacing: 7) {
-                        ForEach(compartment.doors.sorted { $0.sortOrder < $1.sortOrder }) { door in
-                            DoorView(door: door,
-                                     draggingItem: $draggingItem,
-                                     dropTarget: $dropTarget)
+                        ForEach(nonEmptyShelves) { shelf in
+                            ShelfView(shelf: shelf,
+                                      compartment: compartment,
+                                      draggingItem: $draggingItem,
+                                      dropTarget: $dropTarget)
+                        }
+                        if compartment.shelves.contains(where: { store.items(in: $0).isEmpty }) {
+                            Button {
+                                showEmptyShelves.toggle()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: showEmptyShelves ? "eye.slash" : "eye")
+                                    Text(showEmptyShelves ? "隐藏空层" : "显示空层（\(compartment.shelves.filter { store.items(in: $0).isEmpty }.count)）")
+                                }
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Color(hex: "8FA5B4"))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .frame(width: 104)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if !compartment.doors.isEmpty {
+                        VStack(spacing: 7) {
+                            ForEach(compartment.doors.sorted { $0.sortOrder < $1.sortOrder }) { door in
+                                DoorView(door: door,
+                                         draggingItem: $draggingItem,
+                                         dropTarget: $dropTarget)
+                            }
+                        }
+                        .frame(width: 96)
+                    }
                 }
             }
         }
@@ -453,10 +497,10 @@ struct ShelfView: View {
                 .foregroundStyle(Color(hex: "A8BECB"))
                 .padding(.vertical, 6)
             } else {
-                // 分组换行布局
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(Array(items.chunked(into: 3).enumerated()), id: \.offset) { _, row in
-                        HStack(spacing: 5) {
+                // 紧凑布局：每行 4 个，食品名与数量同排展示，减少纵向占用
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(items.chunked(into: 4).enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: 4) {
                             ForEach(row) { item in
                                 ShelfItemChip(item: item)
                                     .onDrag {
@@ -519,29 +563,36 @@ struct ShelfItemChip: View {
     @State private var isPressed = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            FoodBadge(text: item.name, color: Color(hex: item.category.hexColor), size: 24)
+        VStack(spacing: 3) {
+            ZStack(alignment: .topTrailing) {
+                FoodBadge(text: item.name, color: Color(hex: item.category.hexColor), size: 26)
+                if item.isExpired {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.danger)
+                        .offset(x: 3, y: -3)
+                } else if item.isExpiringSoon {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Color(hex: "E8A85C"))
+                        .offset(x: 3, y: -3)
+                }
+            }
             Text(item.name)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
+                .frame(maxWidth: .infinity)
             if item.quantity > 0 {
                 Text("\(Int(item.quantity))\(item.unit)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.muted)
-            }
-            if item.isExpired {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.danger)
-            } else if item.isExpiringSoon {
-                Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 9))
-                    .foregroundStyle(Color(hex: "E8A85C"))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
             }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 2)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(item.isExpired ? Color(hex: "FDF1EF")

@@ -59,6 +59,10 @@ struct KitchenView: View {
                 HintBanner(icon: "photo",
                           text: "点卡片左下角的相机按钮，可把厨具/调料替换成真实照片——图片压缩后只存本机，离线也能显示。")
 
+                if !store.expiringKitchenItems.isEmpty {
+                    kitchenExpiryBanner
+                }
+
                 summaryCard
             }
             .padding(.horizontal, 18)
@@ -73,6 +77,30 @@ struct KitchenView: View {
         .sheet(item: $store.showingImagePickerFor) { item in
             KitchenImagePickerView(item: item)
         }
+    }
+
+    private var kitchenExpiryBanner: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("常备食材临期提醒", systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Color(hex: "8E6220"))
+            ForEach(store.expiringKitchenItems) { item in
+                HStack {
+                    Text(item.name)
+                        .font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                    Text(item.isExpired ? "已过期 \(abs(item.remainingDays ?? 0)) 天" : "还剩 \(item.remainingDays ?? 0) 天")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(item.isExpired ? Theme.danger : Color(hex: "8E6220"))
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Theme.warningSoft)
+        )
     }
 
     private var summaryCard: some View {
@@ -141,6 +169,12 @@ struct KitchenItemTile: View {
                 Text(item.isOwned ? (item.quantityText.isEmpty ? "已有" : "有 · \(item.quantityText)") : "没有")
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.muted)
+                if let days = item.remainingDays {
+                    Text(item.isExpired ? "过期\(abs(days))天" : days == 0 ? "今天到期" : "剩\(days)天")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(item.isExpired ? Theme.danger
+                                         : item.isExpiringSoon ? Color(hex: "B97C22") : Theme.success)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 11)
@@ -178,10 +212,71 @@ struct KitchenItemTile: View {
             } label: {
                 Label(item.hasImage ? "更换图片" : "用真实图片替换", systemImage: "camera")
             }
+            Button {
+                store.editingExpiryFor = item
+            } label: {
+                Label(item.remainingDays == nil ? "设置保质期" : "更新保质期", systemImage: "calendar.badge.clock")
+            }
             Button(role: .destructive) {
                 store.delete(kitchenItem: item)
             } label: {
                 Label("删除", systemImage: "trash")
+            }
+        }
+    }
+}
+
+// MARK: - 厨房物品保质期设置
+
+struct KitchenExpirySheet: View {
+    @Environment(KitchenStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let item: KitchenItem
+    @State private var hasExpiry = false
+    @State private var days = 7
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 10) {
+                        FoodBadge(text: item.name, color: item.kind == .staple ? Color(hex: "A8894E") : Color(hex: "8A6BA8"), size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name).font(.system(size: 14, weight: .semibold))
+                            Text(item.kind.displayName).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                }
+                Section {
+                    Toggle("设置保质期", isOn: $hasExpiry)
+                    if hasExpiry {
+                        Stepper(value: $days, in: -30...365) {
+                            HStack {
+                                Text("剩余天数")
+                                Spacer()
+                                Text(days < 0 ? "已过期 \(abs(days)) 天" : "\(days) 天")
+                                    .foregroundStyle(days < 0 ? Theme.danger : days <= 2 ? Theme.warning : Theme.ink)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("0~2 天会在厨房页标为临期，过期标红。厨具通常无需设置保质期。")
+                }
+            }
+            .navigationTitle("保质期")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("保存") {
+                        store.updateExpiry(kitchenItem: item, remainingDays: hasExpiry ? days : nil)
+                        dismiss()
+                        store.flash("「\(item.name)」保质期已更新")
+                    }
+                }
+            }
+            .onAppear {
+                if let d = item.remainingDays { hasExpiry = true; days = d }
             }
         }
     }

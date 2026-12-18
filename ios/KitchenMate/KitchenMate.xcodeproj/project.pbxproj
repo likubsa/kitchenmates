@@ -17,6 +17,7 @@
 		E26E55F449D4B6B14866623A /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 804514FDC68CFAA6FC81E318 /* NotificationService.swift */; };
 		08964DEF30D2E13E786586F6 /* RecommendationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F280F2EE0A93DBAD4259446 /* RecommendationEngine.swift */; };
 		A5EDCA2664D2CF96189578D2 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF6EF821C4A5FF5CE8BC933 /* SeedData.swift */; };
+		CEF98C88E2D37D205B0725D1 /* CameraGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D01801B6E7D8F8886706935 /* CameraGuideView.swift */; };
 		0AE20BC4919A421747DE923E /* CheckinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6037F52B9B14102E77DEDD58 /* CheckinView.swift */; };
 		B04AB36034B0ECF55922E449 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419DED7264CC53E5C0E07CC9 /* DesignSystem.swift */; };
 		AE67A74B850A0FEA1996419E /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A460A4F2FFBE2426A6C60C87 /* DiscoverView.swift */; };
@@ -41,6 +42,7 @@
 		804514FDC68CFAA6FC81E318 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotificationService.swift"; sourceTree = "<group>"; };
 		3F280F2EE0A93DBAD4259446 /* RecommendationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecommendationEngine.swift"; sourceTree = "<group>"; };
 		3EF6EF821C4A5FF5CE8BC933 /* SeedData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SeedData.swift"; sourceTree = "<group>"; };
+		0D01801B6E7D8F8886706935 /* CameraGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CameraGuideView.swift"; sourceTree = "<group>"; };
 		6037F52B9B14102E77DEDD58 /* CheckinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CheckinView.swift"; sourceTree = "<group>"; };
 		419DED7264CC53E5C0E07CC9 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DesignSystem.swift"; sourceTree = "<group>"; };
 		A460A4F2FFBE2426A6C60C87 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiscoverView.swift"; sourceTree = "<group>"; };
@@ -106,6 +108,7 @@
 		C5924FF13CCFEDECCEFE8723 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				0D01801B6E7D8F8886706935 /* CameraGuideView.swift */,
 				6037F52B9B14102E77DEDD58 /* CheckinView.swift */,
 				419DED7264CC53E5C0E07CC9 /* DesignSystem.swift */,
 				A460A4F2FFBE2426A6C60C87 /* DiscoverView.swift */,
@@ -218,6 +221,7 @@
 				E26E55F449D4B6B14866623A /* NotificationService.swift in Sources */,
 				08964DEF30D2E13E786586F6 /* RecommendationEngine.swift in Sources */,
 				A5EDCA2664D2CF96189578D2 /* SeedData.swift in Sources */,
+				CEF98C88E2D37D205B0725D1 /* CameraGuideView.swift in Sources */,
 				0AE20BC4919A421747DE923E /* CheckinView.swift in Sources */,
 				B04AB36034B0ECF55922E449 /* DesignSystem.swift in Sources */,
 				AE67A74B850A0FEA1996419E /* DiscoverView.swift in Sources */,

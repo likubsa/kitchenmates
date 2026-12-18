@@ -35,6 +35,9 @@ struct DiscoverView: View {
                 .scrollClipDisabled()
 
                 LazyVStack(spacing: 10) {
+                    if store.isSearching && !store.matches.isEmpty {
+                        searchResultHeader
+                    }
                     if store.matches.isEmpty {
                         emptyState
                     } else {
@@ -51,6 +54,9 @@ struct DiscoverView: View {
         }
         .background(Theme.bg)
         .navigationTitle("发现")
+        .searchable(text: $store.searchText,
+                    placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "搜菜名·食材·做法（如：西兰花 汤）")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -78,16 +84,34 @@ struct DiscoverView: View {
         .padding(.top, 4)
     }
 
+    private var searchResultHeader: some View {
+        HStack {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Theme.accent)
+            Text("“\(store.searchText)” 找到 \(store.matches.count) 道菜谱")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
+            Spacer()
+            Button("清除") { store.searchText = "" }
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.accent)
+        }
+        .padding(.horizontal, 2)
+    }
+
     private var emptyState: some View {
         VStack(spacing: 12) {
-            Image(systemName: "frying.pan")
+            Image(systemName: store.isSearching ? "magnifyingglass" : "frying.pan")
                 .font(.system(size: 36, weight: .light))
                 .foregroundStyle(Theme.muted)
-            Text("这个筛选下暂时没有菜谱")
+            Text(store.isSearching ? "没有找到相关菜谱" : "这个筛选下暂时没有菜谱")
                 .font(.system(size: 15, weight: .semibold))
-            Text("换个分类看看，或新增自己的菜谱")
+            Text(store.isSearching
+                 ? "试试更短的关键词，多个词用空格隔开（如“西兰花 汤”）"
+                 : "换个分类看看，或新增自己的菜谱")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 44)
