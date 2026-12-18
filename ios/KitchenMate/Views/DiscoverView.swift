@@ -557,7 +557,8 @@ struct RecipeDetailSheet: View {
 extension RecipeIngredient {
     /// 用于稳定排序（SwiftData 关系数组无序保证）
     var orderValue: Int {
-        let idx = recipe?.ingredients.firstIndex(where: { $0.uuid == id }) ?? 0
+        // 用领域主键 uuid 比较；id 是 SwiftData 的 PersistentIdentifier，类型不同。
+        let idx = recipe?.ingredients.firstIndex(where: { $0.uuid == self.uuid }) ?? 0
         return idx
     }
 }

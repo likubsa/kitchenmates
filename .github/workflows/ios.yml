@@ -84,12 +84,12 @@ jobs:
           python3 tools/verify_all.py --macos --no-build 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            echo "::group::Swift 编译错误明细"
-            grep -E "error:|failed|FAIL|fatalError" "$RUNNER_TEMP/swift-test.log" | head -40 || true
+            echo "::group::Swift 测试失败明细"
+            grep -E "error:|failed|Failed|FAIL|fatalError|XCTAssert|Test Suite" "$RUNNER_TEMP/swift-test.log" | head -60 || true
             echo "::endgroup::"
-            grep -E "error:" "$RUNNER_TEMP/swift-test.log" | head -8 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            # 把失败段落最后 80 行编码成单个多行 annotation（避免 annotation 数量上限）
+            detail=$(tail -80 "$RUNNER_TEMP/swift-test.log")
+            echo "::error::SWIFT_TEST_FAILURE_DETAIL_BEGIN%0A${detail//$'\n'/%0A}"
           fi
           exit "$status"
 
@@ -181,9 +181,8 @@ jobs:
             echo "::group::Xcode 编译错误明细"
             grep -E "error:" "$RUNNER_TEMP/xcodebuild-ipa.log" | head -40 || true
             echo "::endgroup::"
-            grep -E "error:" "$RUNNER_TEMP/xcodebuild-ipa.log" | head -8 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            detail=$(grep -E "error:" "$RUNNER_TEMP/xcodebuild-ipa.log" | head -20)
+            echo "::error::XCODE_IPA_ERRORS_BEGIN%0A${detail//$'\n'/%0A}"
           fi
           exit "$status"
 
