@@ -87,9 +87,8 @@ jobs:
             echo "::group::Swift 测试失败明细"
             grep -E "error:|failed|Failed|FAIL|fatalError|XCTAssert|Test Suite" "$RUNNER_TEMP/swift-test.log" | head -60 || true
             echo "::endgroup::"
-            # 抓 XCTest 失败行（error: -[Class test]、failed、断言值），编码成单个多行 annotation
-            detail=$(grep -E "error:|failed|Failed|XCTAssert|Test Suite|Executed [0-9]+ test" \
-              "$RUNNER_TEMP/swift-test.log" | tail -30)
+            # 取日志最后 30 行（失败详情总在末尾），编码成单个多行 annotation
+            detail=$(tail -30 "$RUNNER_TEMP/swift-test.log")
             echo "::error::SWIFT_TEST_FAILURE_DETAIL_BEGIN%0A${detail//$'\n'/%0A}"
           fi
           exit "$status"

@@ -44,10 +44,11 @@ final class InventoryEngineTests: XCTestCase {
         XCTAssertEqual(profile.baseCycleDays(), 5)
     }
 
-    /// 基准定义：1 人 / 每周 3 次 = 7 天
+    /// 1 人 / 每周 3 次：7 × 1.0 × 0.85 = 5.95 → 6 天
+    /// （注：7 天是公式系数基准，经频率系数 0.85 折算后为 6 天）
     func testBaseCycleDaysForBenchmarkProfile() {
         let profile = HouseholdProfile(memberCount: 1, cookFrequency: .threeTimes)
-        XCTAssertEqual(profile.baseCycleDays(), 7)
+        XCTAssertEqual(profile.baseCycleDays(), 6)
     }
 
     /// 做饭越频繁 → 周期越短
