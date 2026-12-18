@@ -121,14 +121,23 @@ jobs:
       # 产物路径单独指定，便于上传 .app 包。
       - name: xcodebuild 构建
         run: |
-          set -o pipefail
+          set +e
           xcodebuild \
             -project ios/KitchenMate/KitchenMate.xcodeproj \
             -scheme KitchenMate \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Xcode 模拟器编译错误明细"
+            grep -E "error:" "$RUNNER_TEMP/xcodebuild.log" | head -40 || true
+            echo "::endgroup::"
+            detail=$(grep -E "error:" "$RUNNER_TEMP/xcodebuild.log" | head -20)
+            echo "::error::XCODE_SIM_ERRORS_BEGIN%0A${detail//$'\n'/%0A}"
+          fi
+          exit "$status"
 
       - name: 校验 App 产物已生成
         run: |
