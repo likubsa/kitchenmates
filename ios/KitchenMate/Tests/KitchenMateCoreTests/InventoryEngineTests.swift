@@ -11,6 +11,7 @@ import XCTest
 ///
 /// 周期公式：7 天 × 人数系数 × 做饭频率系数 × 类别权重，并按类别上下限截断。
 /// 基准：1 人 / 每周 3 次 → 冰箱食材 7 天。
+@MainActor
 final class InventoryEngineTests: XCTestCase {
 
     private var env: TestEnvironment!

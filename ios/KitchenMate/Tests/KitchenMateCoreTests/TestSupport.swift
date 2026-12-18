@@ -14,6 +14,7 @@ import XCTest
 ///
 /// 用内存容器而不是直接 new 模型对象，因为关系（ingredients / tools / shelf）
 /// 在有上下文时行为才与 App 真实运行一致。
+@MainActor
 final class TestEnvironment {
     let container: ModelContainer
     let context: ModelContext

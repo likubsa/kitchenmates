@@ -11,6 +11,7 @@ import XCTest
 ///
 /// 引擎是纯函数，测试重点是**把匹配度公式钉死**：
 /// 匹配度 = (已有食材×1.0 + 已有厨具×0.5) / (总食材×1.0 + 总厨具×0.5) × 100%
+@MainActor
 final class RecommendationEngineTests: XCTestCase {
 
     private var env: TestEnvironment!

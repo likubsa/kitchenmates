@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import Vision
 import CoreImage
+import CoreML
 
 // MARK: - 识别结果
 
@@ -57,7 +58,10 @@ final class FridgeRecognitionService: NSObject, ObservableObject {
             // 未随包分发时降级为启发式分割，功能不中断
             return
         }
-        segmentationModel = try? VNCoreMLModel(for: url)
+        // VNCoreMLModel 接收已编译的 MLModel，而非 URL。
+        if let model = try? MLModel(contentsOf: url) {
+            segmentationModel = try? VNCoreMLModel(for: model)
+        }
     }
 
     /// 识别入口：传入一张已拍摄的冰箱照片
@@ -85,12 +89,10 @@ final class FridgeRecognitionService: NSObject, ObservableObject {
     /// 启发式空间分割：检测图像中的强水平边缘（隔板）来确定层数。
     /// 有 Core ML 模型时优先走模型。
     private func detectCompartments(in image: CGImage) -> [RecognitionResult] {
-        if let model = segmentationModel,
-           let request = VNCoreMLRequest(model: model) {
-            request.image = CIImage(cvPixelBuffer: nil)
-        }
-
-        guard let ciImage = CIImage(image: image) else { return [] }
+        // 自训练分割模型的接入点：segmentationModel 加载后可在 VNImageRequestHandler
+        // 中 perform VNCoreMLRequest 得到分割掩码。当前版本以启发式水平边缘检测为准，
+        // 模型分支留待接入具体分割网络后再启用。
+        let ciImage = CIImage(cgImage: image)
 
         // 灰度化 + 降低分辨率，提高处理速度
         let context = CIContext(options: [.useSoftwareRenderer: false])
@@ -116,7 +118,7 @@ final class FridgeRecognitionService: NSObject, ObservableObject {
         var rowBrightness: [Double] = []
         for y in 0..<height {
             var sum = 0
-            for x in 0..<width { sum += Double(grayscale[y * width + x]) }
+            for x in 0..<width { sum += Int(grayscale[y * width + x]) }
             rowBrightness.append(Double(sum) / Double(width))
         }
 
@@ -168,12 +170,14 @@ final class FridgeRecognitionService: NSObject, ObservableObject {
             guard obs.confidence > 0.12 else { continue }
             guard let mapping = Self.foodVocabulary[obs.identifier.lowercased()] else { continue }
             let (name, category) = mapping
+            // VNClassifyImageRequest 是整图分类，不返回实例位置（无 boundingBox）。
+            // 用画面中心 0.5 作为归属依据；精确到层的定位需检测/分割模型支持。
             outputs.append((
                 RecognitionResult(
                     kind: .food(name: name, category: category),
                     confidence: Double(obs.confidence)
                 ),
-                Double(obs.boundingBox.midY)
+                0.5
             ))
         }
         return outputs
