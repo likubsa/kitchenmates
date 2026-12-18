@@ -87,11 +87,9 @@ jobs:
             echo "::group::Swift 测试失败明细"
             grep -E "error:|failed|Failed|FAIL|fatalError|XCTAssert|Test Suite" "$RUNNER_TEMP/swift-test.log" | head -60 || true
             echo "::endgroup::"
-            # 只取"失败项"之后的详情（真正的断言错误），编码成单个多行 annotation
-            detail=$(awk '/失败项：/{f=1} f' "$RUNNER_TEMP/swift-test.log" | tail -40)
-            if [ -z "$detail" ]; then
-              detail=$(grep -E "error:|failed|XCTAssert|fatalError" "$RUNNER_TEMP/swift-test.log" | tail -30)
-            fi
+            # 抓 XCTest 失败行（error: -[Class test]、failed、断言值），编码成单个多行 annotation
+            detail=$(grep -E "error:|failed|Failed|XCTAssert|Test Suite|Executed [0-9]+ test" \
+              "$RUNNER_TEMP/swift-test.log" | tail -30)
             echo "::error::SWIFT_TEST_FAILURE_DETAIL_BEGIN%0A${detail//$'\n'/%0A}"
           fi
           exit "$status"

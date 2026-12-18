@@ -185,15 +185,16 @@ struct AddFoodItemSheet: View {
 
                 Section("常用食材") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
-                        ForEach(filteredLibrary, id: \.0) { item in
+                        ForEach(filteredLibrary.indices, id: \.self) { index in
+                            let item = filteredLibrary[index]
                             Button {
-                                add(item.name, item.1)
+                                add(item.0, item.1)
                             } label: {
                                 VStack(spacing: 5) {
-                                    FoodBadge(text: item.name,
+                                    FoodBadge(text: item.0,
                                               color: Color(hex: item.1.hexColor),
                                               size: 26)
-                                    Text(item.name)
+                                    Text(item.0)
                                         .font(.system(size: 11))
                                         .foregroundStyle(Theme.ink2)
                                         .lineLimit(1)
