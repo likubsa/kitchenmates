@@ -79,15 +79,20 @@ jobs:
       # 统一驱动器：在 macOS 上执行 swift test（真实单元测试）。
       # 编译交给独立的 ios-build job，避免重复消耗 macOS runner 分钟数。
       - name: 核心逻辑单元测试
-        run: python3 tools/verify_all.py --macos --no-build
+        run: |
+          set -o pipefail
+          python3 tools/verify_all.py --macos --no-build 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
 
-      - name: 上传测试日志
+      - name: 上传测试日志（失败时便于定位）
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: swift-test-logs
-          path: ios/KitchenMate/.build
+          path: |
+            ios/KitchenMate/.build
+            ${{ runner.temp }}/swift-test.log
           retention-days: 3
+          if-no-files-found: ignore
 
   # ---------------------------------------------------------------------
   # 4. iOS 模拟器构建：真正编译 App target（UI 层只有这一步能验证）
@@ -160,7 +165,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild-ipa.log"
 
       - name: 打包为未签名 IPA
         run: |
@@ -181,9 +186,19 @@ jobs:
           echo "✅ IPA 已生成："
           ls -lh "$RUNNER_TEMP/KitchenMate-unsigned.ipa"
 
+      - name: 上传构建日志（失败时便于定位）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-ipa-log
+          path: ${{ runner.temp }}/xcodebuild-ipa.log
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: 上传未签名 IPA
         uses: actions/upload-artifact@v4
         with:
           name: KitchenMate-unsigned-IPA
           path: ${{ runner.temp }}/KitchenMate-unsigned.ipa
           retention-days: 30
+          if-no-files-found: ignore

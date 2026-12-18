@@ -376,6 +376,28 @@ else:
     except Exception as exc:  # noqa: BLE001
         warnings.append(f"pbxproj 校验未能执行: {exc}")
 
+# ---- 20. Swift 字符串插值双反斜杠（\\\\( 应为 \( ）----
+# 真实编译错误：\\( 被当作字面反斜杠 + 左括号，导致插值内的引号提前闭合字符串。
+for p in FILES:
+    for lineno, line in enumerate(read(p).splitlines(), 1):
+        if "\\\\(" in line:
+            errors.append(
+                f"{p.relative_to(ROOT)}:{lineno}: 字符串插值误写成双反斜杠 \\\\( "
+                "（应为单反斜杠 \\(，否则内层引号会提前闭合字符串）"
+            )
+
+# ---- 21. 计算属性误写为 func（func name: Type { } 应为 var name: Type { }）----
+# 真实编译错误：expected '(' in argument list of function declaration。
+func_colon = re.compile(r"\bfunc\s+(\w+)\s*:\s*[A-Za-z_]\w*\s*\{")
+for p in FILES:
+    for lineno, line in enumerate(read(p).splitlines(), 1):
+        m = func_colon.search(line)
+        if m:
+            errors.append(
+                f"{p.relative_to(ROOT)}:{lineno}: 计算属性误写为 func {m.group(1)}: Type "
+                "（应为 var，或改成 func name() -> Type）"
+            )
+
 # ---- 输出 ----
 print(f"扫描 {len(FILES)} 个 Swift 文件")
 print(f"  Models: {len(list(ROOT.glob('Models/*.swift')))}  "
