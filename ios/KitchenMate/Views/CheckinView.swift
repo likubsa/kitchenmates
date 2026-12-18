@@ -330,7 +330,7 @@ struct KitchenImagePickerView: View {
 
                     HintBanner(
                         icon: "info.circle",
-                        text: "图片会压缩到长边 320px 的 JPEG 写入本地，离线也能显示；联网后自动同步到云端图库。"
+                        text: "图片会压缩到长边 320px 的 JPEG 存到本机，离线也能显示；数据只保存在这台设备。"
                     )
                 }
                 .padding(.horizontal, 18)

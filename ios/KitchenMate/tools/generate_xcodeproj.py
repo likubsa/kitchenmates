@@ -60,12 +60,14 @@ SOURCE_GROUPS = [
 RESOURCE_FILES = [
     "Resources/Assets.xcassets",
     "Resources/PrivacyInfo.xcprivacy",
+    "Resources/recipes.json",
 ]
 
 FILE_TYPES = {
     ".swift": "sourcecode.swift",
     ".xcassets": "folder.assetcatalog",
     ".xcprivacy": "text.xml",
+    ".json": "text.json",
     ".plist": "text.plist.xml",
 }
 

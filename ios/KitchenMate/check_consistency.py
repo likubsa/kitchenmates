@@ -24,7 +24,7 @@ MODEL_TYPES = {
     "FridgeCompartment", "Shelf", "FoodItem", "KitchenItem",
     "Recipe", "RecipeIngredient", "RecipeTool", "RecipeStep"
 }
-STORE_TYPES = MODEL_TYPES | {"KitchenStore", "SyncCoordinator", "NetworkMonitor"}
+STORE_TYPES = MODEL_TYPES | {"KitchenStore"}
 
 errors, warnings = [], []
 
@@ -52,6 +52,12 @@ def strip_code(src):
             j = src.find("\n", i)
             i = n if j == -1 else j
             out.append(" ")
+            continue
+        # 多行字符串 """..."""：整段剥离（JSON 文本里的花括号不参与配平）
+        if ch == '"' and src[i:i+3] == '"""':
+            j = src.find('"""', i + 3)
+            i = n if j == -1 else j + 3
+            out.append('""')
             continue
         # 字符串字面量（含插值内的嵌套括号）
         if ch == '"':
@@ -116,7 +122,7 @@ for name in CALLED_ON_STORE:
         errors.append(f"KitchenStore 缺少方法/属性: {name}")
 
 # ---- 4. 关键类型是否存在 ----
-for t in ["KitchenStore", "SyncCoordinator", "NetworkMonitor", "RecommendationEngine",
+for t in ["KitchenStore", "RecommendationEngine",
           "FridgeRecognitionService", "FoodItemEditorSheet", "AddFoodItemSheet",
           "ModelingSheet", "RecipeEditorSheet", "RecipeDetailSheet",
           "FoodItem", "Shelf", "Recipe", "KitchenItem", "FridgeCompartment",

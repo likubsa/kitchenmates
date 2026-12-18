@@ -352,3 +352,62 @@ function computeCycleDays(kind, householdSize, freqKey) {
   const base = computeBaseCycle(householdSize, freqKey);
   return Math.min(def.max, Math.max(def.min, Math.round(base * def.weight)));
 }
+
+/* ------------------------------------------------------------
+   HowToCook 内置菜谱适配
+   把四段式结构（材料/处理/配比/烹饪）转成推荐引擎所需的扁平字段，
+   同时保留完整四段供详情展示。推荐引擎零改动。
+   ------------------------------------------------------------ */
+function adaptHowToCook(raw) {
+  if (!raw || !Array.isArray(raw.recipes)) return [];
+  const diffLabel = (n) => n == null ? '普通' : (n <= 2 ? '简单' : (n === 3 ? '中等' : '较难'));
+  const parseMinutes = (r) => {
+    // 优先从简介提取「X 分钟/小时」，否则按烹饪步数估算
+    const m = (r.description || '').match(/(\d+)\s*(分钟|小时)/);
+    if (m) return m[2] === '小时' ? parseInt(m[1]) * 60 : parseInt(m[1]);
+    const n = (r.cooking || []).filter(s => s.version === 'default' || s.version == null).length;
+    return Math.max(10, n * 4);
+  };
+  const defaultSteps = (r) => {
+    const list = (r.cooking || []).filter(s => s.version === 'default' || s.version == null);
+    const src = list.length ? list : (r.cooking || []);
+    return src.slice().sort((a, b) => a.order - b.order).map(s => s.text);
+  };
+
+  return raw.recipes.map(r => {
+    const ings = r.ingredients || [];
+    // 匹配只用非可选的食材/调料；可选材料与厨具不参与"缺料"判断
+    const need = ings.filter(i => i.kind !== 'tool' && !i.optional).map(i => i.name);
+    const tools = ings.filter(i => i.kind === 'tool' && !i.optional).map(i => i.name);
+    // Demo 只有 dish/soup/dessert 三类，其余归入 dish
+    const cat = (r.category === 'soup' || r.category === 'dessert') ? r.category : 'dish';
+    return {
+      // 引擎字段
+      id: r.id,
+      name: r.name,
+      cat,
+      char: r.name.charAt(0),
+      time: parseMinutes(r),
+      diff: diffLabel(r.difficulty),
+      need,
+      tools,
+      steps: defaultSteps(r),
+      // 四段详情字段
+      detail: {
+        description: r.description || '',
+        difficulty: r.difficulty,
+        calories: r.calories,
+        categoryLabel: r.categoryLabel || '',
+        ingredients: r.ingredients || [],
+        optionalIngredients: r.optionalIngredients || [],
+        prep: r.prep || [],
+        ratios: r.ratios || [],
+        cooking: r.cooking || [],
+        notes: r.notes || [],
+        needsReview: !!r.needsReview,
+        sourceUrl: r.sourceUrl || ''
+      },
+      builtin: true
+    };
+  });
+}

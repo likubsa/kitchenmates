@@ -1,6 +1,5 @@
 import Foundation
 import SwiftData
-import Combine
 import UIKit
 
 // MARK: - 筛选
@@ -88,16 +87,14 @@ final class KitchenStore {
 
     // MARK: 依赖
     let engine = RecommendationEngine()
-    let sync: SyncCoordinator
     let recognition = FridgeRecognitionService()
     let imageStore = ImageStore.shared
     private let modelContext: ModelContext
 
     // MARK: 初始化
 
-    init(modelContext: ModelContext, sync: SyncCoordinator) {
+    init(modelContext: ModelContext) {
         self.modelContext = modelContext
-        self.sync = sync
         reload()
     }
 
@@ -304,28 +301,14 @@ final class KitchenStore {
         item.updatedAt = Date()
         modelContext.insert(item)
         save()
-        sync.enqueue(table: "food_items", rowID: item.uuid, action: .upsert, payload: [
-            "name": name,
-            "category": category.rawValue,
-            "quantity": String(quantity),
-            "unit": unit,
-            "remaining_days": String(remainingDays),
-            "shelf_id": shelf?.uuid.uuidString ?? ""
-        ])
         return item
     }
 
     /// 移动食材到其他层（拖拽或菜单触发）
     func move(item: FoodItem, to shelf: Shelf) {
-        let from = item.shelf?.name ?? "未知"
         item.shelf = shelf
         item.updatedAt = Date()
         save()
-        sync.enqueue(table: "food_items", rowID: item.uuid, action: .update, payload: [
-            "shelf_id": shelf.uuid.uuidString,
-            "shelf_name": shelf.name,
-            "from": from
-        ])
     }
 
     func update(item: FoodItem, quantity: Double, unit: String, remainingDays: Int) {
@@ -334,18 +317,11 @@ final class KitchenStore {
         item.remainingDays = remainingDays
         item.updatedAt = Date()
         save()
-        sync.enqueue(table: "food_items", rowID: item.uuid, action: .update, payload: [
-            "quantity": String(quantity),
-            "unit": unit,
-            "remaining_days": String(remainingDays)
-        ])
     }
 
     func delete(item: FoodItem) {
-        let id = item.uuid
         modelContext.delete(item)
         save()
-        sync.enqueue(table: "food_items", rowID: id, action: .delete, payload: [:])
     }
 
     // MARK: - 厨房清单
@@ -354,9 +330,6 @@ final class KitchenStore {
         kitchenItem.isOwned.toggle()
         kitchenItem.updatedAt = Date()
         save()
-        sync.enqueue(table: "kitchen_items", rowID: kitchenItem.uuid, action: .update, payload: [
-            "is_owned": String(kitchenItem.isOwned)
-        ])
     }
 
     @discardableResult
@@ -364,31 +337,23 @@ final class KitchenStore {
         let item = KitchenItem(name: name, kind: kind, quantityText: quantity)
         modelContext.insert(item)
         save()
-        sync.enqueue(table: "kitchen_items", rowID: item.uuid, action: .upsert, payload: [
-            "name": name,
-            "kind": kind.rawValue,
-            "quantity": quantity
-        ])
         return item
     }
 
     func delete(kitchenItem: KitchenItem) {
-        let id = kitchenItem.uuid
         // 一并清理本地图片文件，避免沙盒残留
         if let path = kitchenItem.imagePath {
             imageStore.deleteImage(named: path)
         }
         modelContext.delete(kitchenItem)
         save()
-        sync.enqueue(table: "kitchen_items", rowID: id, action: .delete, payload: [:])
     }
 
     // MARK: - 厨具实物图片
 
     /// 用真实照片替换厨具图标。
     ///
-    /// 流程：压缩 → 写本地 → 记模型 → 入同步队列。
-    /// 图片同步失败不影响本地可用（离线也能显示）。
+    /// 流程：压缩 → 写本地沙盒 → 记模型。图片只存本机，不同步。
     @discardableResult
     func setImage(_ image: UIImage, for kitchenItem: KitchenItem) -> Bool {
         // 先删旧图，避免覆盖后残留
@@ -400,12 +365,8 @@ final class KitchenStore {
             let path = try imageStore.save(image: image, for: kitchenItem.uuid)
             kitchenItem.imagePath = path
             kitchenItem.imageUpdatedAt = Date()
-            kitchenItem.imageSynced = false
             kitchenItem.updatedAt = Date()
             save()
-            sync.enqueue(table: "kitchen_items", rowID: kitchenItem.uuid, action: .update, payload: [
-                "image_path": path
-            ])
             return true
         } catch {
             print("[KitchenMate] 保存图片失败: \(error.localizedDescription)")
@@ -420,12 +381,8 @@ final class KitchenStore {
         }
         kitchenItem.imagePath = nil
         kitchenItem.imageUpdatedAt = nil
-        kitchenItem.imageSynced = false
         kitchenItem.updatedAt = Date()
         save()
-        sync.enqueue(table: "kitchen_items", rowID: kitchenItem.uuid, action: .update, payload: [
-            "image_path": ""
-        ])
     }
 
     /// 读取厨具的本地图片
@@ -482,22 +439,12 @@ final class KitchenStore {
         }
 
         save()
-        sync.enqueue(table: "recipes", rowID: recipe.uuid, action: .upsert, payload: [
-            "name": name,
-            "category": category.rawValue,
-            "minutes": String(minutes),
-            "difficulty": difficulty,
-            "ingredients": ingredients.joined(separator: ","),
-            "tools": tools.joined(separator: ",")
-        ])
         return recipe
     }
 
     func delete(recipe: Recipe) {
-        let id = recipe.uuid
         modelContext.delete(recipe)
         save()
-        sync.enqueue(table: "recipes", rowID: id, action: .delete, payload: [:])
     }
 
     // MARK: - 冰箱结构

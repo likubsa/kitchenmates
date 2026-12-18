@@ -59,11 +59,9 @@ function seedState() {
     fridge: clone(SEED_FRIDGE),
     items: clone(SEED_ITEMS),
     kitchen: clone(SEED_KITCHEN),
-    recipes: clone(SEED_RECIPES),
+    recipes: (typeof RECIPES_DATA !== 'undefined' && RECIPES_DATA.recipes.length)
+      ? adaptHowToCook(RECIPES_DATA) : clone(SEED_RECIPES),
     customRecipes: [],
-    online: true,
-    syncQueue: [],
-    lastSync: '刚刚',
     tab: 'fridge',
     recTab: 'all',
     kitTab: 'cookware',
@@ -87,7 +85,9 @@ function load() {
     /* 结构校验：版本不符或关键字段缺失则回退到种子数据 */
     if (s.schema !== SCHEMA) return null;
     if (!s.fridge || !s.items || !s.kitchen || !s.recipes) return null;
-    if (!Array.isArray(s.customRecipes) || !Array.isArray(s.syncQueue)) return null;
+    if (!Array.isArray(s.customRecipes)) return null;
+    /* 清除旧版本残留的联网/同步字段（本版起纯本地） */
+    delete s.online; delete s.syncQueue; delete s.lastSync;
     /* 旧版本数据补齐新增字段 */
     if (!s.household) s.household = { size: 2, freq: 'w3' };
     if (!s.checkins) {
@@ -105,13 +105,8 @@ function save() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
 }
 
-/* 记录一次变更（离线时进入同步队列） */
-function track(action, desc) {
-  if (!state.online) {
-    state.syncQueue.unshift({ action, desc, at: nowStr() });
-    if (state.syncQueue.length > 30) state.syncQueue.pop();
-  }
-}
+/* 变更记录 hooks：本版纯本地运行，保留签名以兼容散落的调用点 */
+function track(action, desc) {}
 function nowStr() {
   const d = new Date();
   return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
@@ -603,7 +598,7 @@ function renderKitchen() {
     </div>
     <div class="hint-card" style="margin-top:8px;background:#F3F1FA;border-color:#DCD6EE;color:#5A4B78">
       ${I.image}
-      <div>点卡片右下角的相机图标，可把厨具/调料替换成<strong>真实照片</strong>——图片压缩后存本地，离线也能显示；联网后同步到云端图库。</div>
+      <div>点卡片右下角的相机图标，可把厨具/调料替换成<strong>真实照片</strong>——图片压缩后只存本机，离线也能显示。</div>
     </div>
     <div style="height:8px"></div>
     <div class="sec-head"><span class="sec-title">当前状态</span></div>
@@ -743,7 +738,6 @@ function openCheckin(kind) {
 function renderDiscover() {
   const st = stats();
   const list = recommend(state.recTab);
-  const online = state.online;
 
   const counts = {
     all: allRecipes().length,
@@ -753,9 +747,7 @@ function renderDiscover() {
     ready: st.ready, miss1: st.miss1
   };
 
-  const banner = online
-    ? `<div class="net-banner online">${I.wifi}<div>已联网 · 云端菜谱库已同步，本地规则 + 云端精选共同排序</div></div>`
-    : `<div class="net-banner offline">${I.wifioff}<div>离线模式 · 使用本地菜谱库与本地规则引擎${state.syncQueue.length ? '，' + state.syncQueue.length + ' 项变更待同步' : ''}</div></div>`;
+  const banner = `<div class="net-banner online">${I.book}<div>内置 ${allRecipes().length} 道菜谱 · 本地规则推荐，完全离线可用</div></div>`;
 
   const cards = list.map(({ r, s }) => {
     const c = RECIPE_CAT[r.cat];
@@ -808,7 +800,6 @@ function renderDiscover() {
    渲染 — 我的
    ============================================================ */
 function renderMe() {
-  const q = state.syncQueue.length;
   const cp = cycleParams();
   return `
     <div class="profile">
@@ -834,29 +825,20 @@ function renderMe() {
 
     <div class="sync-box">
       <div class="sync-stat">
-        <b>数据同步</b>
-        <span class="sync-pill ${q ? 'pending' : ''}">${state.online ? (q ? q + ' 项待同步' : '已同步') : '离线模式'}</span>
+        <b>数据存储</b>
+        <span class="sync-pill">仅本机</span>
       </div>
       <div class="sync-list">
-        <div><span class="dt">状态</span><span>${state.online ? '在线 · 变更实时写入云端' : '离线 · 变更暂存本地'}</span></div>
-        <div><span class="dt">上次同步</span><span>${esc(state.lastSync)}</span></div>
-        ${q ? state.syncQueue.slice(0,4).map(s => `<div><span class="dt">${esc(s.at)}</span><span>${esc(s.desc)}</span></div>`).join('') : ''}
-        ${q > 4 ? `<div><span class="dt"></span><span style="color:var(--muted)">还有 ${q-4} 项…</span></div>` : ''}
+        <div><span class="dt">位置</span><span>浏览器本地存储，数据不出设备</span></div>
+        <div><span class="dt">网络</span><span>核心功能完全离线可用</span></div>
       </div>
-      ${q && state.online ? `<button class="btn sm block" style="margin-top:11px" data-act="sync">${I.refresh} 立即同步</button>` : ''}
     </div>
 
     <div class="set-group">
-      <div class="set-row" data-act="toggleNet">
-        <span class="set-ico">${state.online ? I.wifi : I.wifioff}</span>
-        <span class="set-label">联网使用</span>
-        <span class="set-value">${state.online ? '已开启' : '已关闭'}</span>
-        <div class="switch ${state.online ? 'on' : ''}" id="netSwitch"></div>
-      </div>
       <div class="set-row" data-act="goDiscover">
         <span class="set-ico">${I.sparkle}</span>
         <span class="set-label">智能推荐</span>
-        <span class="set-value">本地规则 + 云端精选</span>
+        <span class="set-value">本地规则引擎</span>
       </div>
       <div class="set-row" data-act="goFridge">
         <span class="set-ico">${I.fridge}</span>
@@ -926,8 +908,7 @@ function render() {
     state.tab === 'discover' ? renderDiscover() :
     renderMe();
   renderTabs();
-  $('#sbNet').textContent = state.online ? 'WiFi' : '离线';
-  $('.sb-right').classList.toggle('offline', !state.online);
+  $('#sbNet').textContent = '本地';
   save();
 }
 
@@ -1401,7 +1382,7 @@ function openKitPhoto(kind, id) {
         </div>
         <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.55">
           真机上「拍照」调用 <code>UIImagePickerController</code>（相机），「相册」调用 <code>PhotosPicker</code>；
-          图片经 ImageIO 压缩至长边 320px 的 JPEG 后写入本地缓存，联网时上传 Supabase Storage。
+          图片经压缩至长边 320px 的 JPEG 后写入本机缓存，不上传、不同步。
         </div>
       </div>
 
@@ -1532,6 +1513,86 @@ function renderRecipeSheet() {
     </div>`);
 }
 
+/* ---------- 菜谱详情：内置菜谱的四段式展示 ---------- */
+const HEAT_LABEL = { high:'大火', medium:'中火', 'medium-low':'中小火', low:'小火', off:'关火' };
+
+function renderRecipeDetailSections(d, fallbackSteps) {
+  const parts = [];
+
+  // 简介
+  if (d.description) {
+    parts.push(`<div class="recipe-intro">${esc(d.description)}</div>`);
+  }
+
+  // ② 材料处理过程
+  if (d.prep && d.prep.length) {
+    parts.push(`<div class="dh-sec">
+      <h3>材料处理 <span class="n">${d.prep.length} 步</span></h3>
+      <div class="step-list">
+        ${d.prep.slice().sort((a,b)=>a.order-b.order).map((p,i)=>`
+          <div class="step-item prep"><span class="sn">${i+1}</span><div class="st">${esc(p.text)}
+            ${p.duration ? `<span class="step-tag">${esc(p.duration)}</span>` : ''}</div></div>`).join('')}
+      </div>
+    </div>`);
+  }
+
+  // ③ 配比过程
+  if (d.ratios && d.ratios.length) {
+    parts.push(`<div class="dh-sec">
+      <h3>调味配比 <span class="n">${d.ratios.length} 组</span></h3>
+      <div class="ratio-list">
+        ${d.ratios.map(ra=>`
+          <div class="ratio-card">
+            <div class="ratio-name">${esc(ra.name)}</div>
+            <div class="ratio-parts">${ra.parts.map(p=>`<span class="ratio-part">${esc(p)}</span>`).join('')}</div>
+          </div>`).join('')}
+      </div>
+    </div>`);
+  }
+
+  // ④ 烹饪要求
+  const cookList = (d.cooking && d.cooking.length) ? d.cooking : [];
+  if (cookList.length) {
+    parts.push(`<div class="dh-sec">
+      <h3>烹饪步骤 <span class="n">${cookList.length} 步</span></h3>
+      <div class="step-list">
+        ${cookList.slice().sort((a,b)=>a.order-b.order).map((c,i)=>`
+          <div class="step-item"><span class="sn">${i+1}</span><div class="st">${esc(c.text)}
+            <span class="step-tags">
+              ${c.heat ? `<span class="step-tag heat">${HEAT_LABEL[c.heat]||esc(c.heat)}</span>` : ''}
+              ${c.duration ? `<span class="step-tag">${esc(c.duration)}</span>` : ''}
+              ${c.cue ? `<span class="step-tag cue">${esc(c.cue)}</span>` : ''}
+            </span>
+          </div></div>`).join('')}
+      </div>
+    </div>`);
+  } else if (fallbackSteps && fallbackSteps.length) {
+    parts.push(`<div class="dh-sec">
+      <h3>制作步骤 <span class="n">${fallbackSteps.length} 步</span></h3>
+      <div class="step-list">
+        ${fallbackSteps.map((st,i)=>`
+          <div class="step-item"><span class="sn">${i+1}</span><div class="st">${esc(st)}</div></div>`).join('')}
+      </div>
+    </div>`);
+  }
+
+  // 注意事项
+  if (d.notes && d.notes.length) {
+    parts.push(`<div class="dh-sec">
+      <h3>关键提示</h3>
+      <div class="recipe-notes">${d.notes.map(n=>`<div>· ${esc(n)}</div>`).join('')}</div>
+    </div>`);
+  }
+
+  // 数据来源与复核提示
+  parts.push(`<div class="recipe-source">
+    <div>菜谱来源：<a href="${esc(d.sourceUrl)}" target="_blank" rel="noopener">HowToCook（Unlicense 公有领域）</a></div>
+    ${d.needsReview ? '<div class="review-hint">部分用量以原文表达为准，建议核对来源后再下锅。</div>' : ''}
+  </div>`);
+
+  return parts.join('');
+}
+
 /* ---------- 菜谱详情 ---------- */
 function openRecipeDetail(id) {
   const r = allRecipes().find(x => x.id === id);
@@ -1574,9 +1635,12 @@ function openRecipeDetail(id) {
             const has = pantryNames().has(n);
             const lib = FOOD_LIBRARY.find(f=>f.name===n);
             const color = has ? (lib?CAT[lib.cat].color:'#8A8177') : '#C9C2B8';
+            const d = r.detail;
+            const ing = d ? (d.ingredients.find(i=>i.name===n) || d.optionalIngredients.find(i=>i.name===n)) : null;
+            const qty = ing && ing.quantity ? ` ${esc(ing.quantity)}${esc(ing.unit||'')}` : '';
             return `<div class="ing-row">
               <span class="chip-f sm" style="background:${color}">${esc(n[0])}</span>
-              <span class="ing-name" style="${has?'':'color:var(--muted)'}">${esc(n)}</span>
+              <span class="ing-name" style="${has?'':'color:var(--muted)'}">${esc(n)}${qty}</span>
               ${has ? '<span class="row-tag ok">已有</span>' : '<span class="row-tag bad">缺少</span>'}
             </div>`;
           }).join('')}
@@ -1598,13 +1662,14 @@ function openRecipeDetail(id) {
         </div>
       </div>` : ''}
 
+      ${r.detail ? renderRecipeDetailSections(r.detail, r.steps) : `
       <div class="dh-sec">
         <h3>制作步骤 <span class="n">${r.steps.length} 步</span></h3>
         <div class="step-list">
           ${r.steps.map((st,i)=>`
             <div class="step-item"><span class="sn">${i+1}</span><div class="st">${esc(st)}</div></div>`).join('')}
         </div>
-      </div>
+      </div>`}
     </div>
     <div class="sheet-foot">
       <div class="field-row">
@@ -1988,27 +2053,6 @@ function bindEvents() {
       }
 
       /* 我的 */
-      case 'toggleNet': {
-        state.online = !state.online;
-        if (state.online && state.syncQueue.length) {
-          const n = state.syncQueue.length;
-          state.lastSync = '刚刚';
-          state.syncQueue = [];
-          render();
-          toast(`已恢复联网，${n} 项变更同步完成`);
-        } else {
-          render();
-          toast(state.online ? '已开启联网模式' : '已切换到离线模式');
-        }
-        break;
-      }
-      case 'sync': {
-        const n = state.syncQueue.length;
-        state.lastSync = '刚刚';
-        state.syncQueue = [];
-        render(); toast(`已同步 ${n} 项变更`);
-        break;
-      }
       case 'exportData': {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');

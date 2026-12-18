@@ -347,10 +347,8 @@ final class FoodItem {
     /// 剩余保鲜天数，负数表示已过期
     var remainingDays: Int = 7
     var addedAt: Date = Date()
-    /// 识别来源：手动录入 / 拍照识别 / 云端同步
+    /// 识别来源：手动录入 / 拍照识别
     var source: ItemSource = .manual
-    /// 云端同步用的版本标记，用于冲突解决
-    var revision: Int = 1
     var updatedAt: Date = Date()
 
     var shelf: Shelf?
@@ -385,7 +383,7 @@ final class FoodItem {
 }
 
 enum ItemSource: String, Codable {
-    case manual, camera, cloud
+    case manual, camera
 }
 
 // MARK: - 厨房物品
@@ -398,18 +396,15 @@ final class KitchenItem {
     var kind: KitchenItemKind = .cookware
     var isOwned: Bool = true
     var quantityText: String = ""
-    var revision: Int = 1
     var updatedAt: Date = Date()
 
-    /// 用户上传的实物图片。
-    /// - 本地：缩略图写入 Application Support/kitchenmate/thumbnails/<uuid>.jpg
-    /// - 云端：同 key 上传到 Supabase Storage bucket `kitchen-items`
+    /// 用户替换的实物图片：缩略图写入
+    /// Application Support/kitchenmate/thumbnails/<uuid>.jpg
     /// 这里只存相对路径，避免在 SwiftData 里塞二进制导致数据库膨胀。
+    /// 图片只存本机，不同步。
     var imagePath: String?
-    /// 图片上传时间，用于展示「上次更新图片」
+    /// 图片替换时间，用于展示「上次更新图片」
     var imageUpdatedAt: Date?
-    /// 图片是否已同步到云端
-    var imageSynced: Bool = false
 
     init(uuid: UUID = UUID(),
          name: String,
@@ -444,6 +439,43 @@ enum KitchenItemKind: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - 菜谱
 
+/// 内置菜谱的详细内容（四段式）。只读展示数据，以 JSON 形式随 Recipe 存储，
+/// 不建独立 SwiftData 实体——它不参与查询，用 Blob 最简单可靠。
+struct RecipeDetail: Codable, Hashable {
+    struct Ingredient: Codable, Hashable {
+        var name: String
+        var quantity: String?
+        var unit: String?
+        var kind: String
+        var optional: Bool
+    }
+    struct Step: Codable, Hashable {
+        var order: Int
+        var text: String
+        var version: String?
+        var heat: String?
+        var duration: String?
+        var cue: String?
+    }
+    struct Ratio: Codable, Hashable {
+        var name: String
+        var parts: [String]
+        var source: String?
+    }
+    var description: String
+    var difficulty: Int?
+    var calories: Int?
+    var categoryLabel: String
+    var ingredients: [Ingredient]
+    var optionalIngredients: [Ingredient]
+    var prep: [Step]
+    var ratios: [Ratio]
+    var cooking: [Step]
+    var notes: [String]
+    var needsReview: Bool
+    var sourceUrl: String
+}
+
 @Model
 final class Recipe {
     var uuid: UUID = UUID()
@@ -452,8 +484,9 @@ final class Recipe {
     var cookingMinutes: Int = 20
     var difficulty: String = "简单"
     var isCustom: Bool = false
-    var revision: Int = 1
     var updatedAt: Date = Date()
+    /// 四段详情的 JSON（RecipeDetail 编码），自定义菜谱为空字符串
+    var detailJSON: String = ""
 
     @Relationship(deleteRule: .cascade, inverse: \RecipeIngredient.recipe)
     var ingredients: [RecipeIngredient] = []

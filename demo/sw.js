@@ -8,12 +8,13 @@
  * - 用户数据：localStorage，由 app.js 管理，SW 不碰
  */
 
-const CACHE = 'kitchenmate-v1';
+const CACHE = 'kitchenmate-v2';
 const SHELL = [
   './index.html',
   './styles.css',
   './app.js',
   './data.js',
+  './recipes_data.js',
   './manifest.webmanifest',
   './favicon.png',
   './icons/icon-192.png',

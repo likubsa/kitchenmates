@@ -5,7 +5,6 @@ import SwiftData
 
 struct DiscoverView: View {
     @Environment(KitchenStore.self) private var store
-    @Environment(NetworkMonitor.self) private var network
     @State private var selectedRecipe: Recipe?
     @State private var showingEditor = false
     @State private var editingRecipe: Recipe?
@@ -19,7 +18,7 @@ struct DiscoverView: View {
 
         ScrollView {
             VStack(spacing: 12) {
-                networkBanner
+                localLibraryBanner
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -70,20 +69,11 @@ struct DiscoverView: View {
         }
     }
 
-    private var networkBanner: some View {
-        Group {
-            if network.isOnline {
-                HintBanner(icon: "wifi",
-                          text: "已联网 · 云端菜谱库已同步，本地规则 + 云端精选共同排序",
-                          tint: Color(hex: "40704A"),
-                          background: Color(hex: "E6F1E6"))
-            } else {
-                HintBanner(icon: "wifi.slash",
-                          text: "离线模式 · 使用本地菜谱库与本地规则引擎",
-                          tint: Color(hex: "8E6220"),
-                          background: Color(hex: "FCF0DF"))
-            }
-        }
+    private var localLibraryBanner: some View {
+        HintBanner(icon: "book.closed",
+                   text: "内置 \(store.recipes.count) 道菜谱 · 本地规则推荐，完全离线可用",
+                   tint: Color(hex: "40704A"),
+                   background: Color(hex: "E6F1E6"))
         .padding(.horizontal, 18)
         .padding(.top, 4)
     }
@@ -243,14 +233,16 @@ struct RecipeDetailSheet: View {
                                   background: Color(hex: "E6F1E6"))
                     } else {
                         HintBanner(icon: "exclamationmark.triangle.fill",
-                                  text: "还缺 \(match.lackCount) 样：\(match.missingIngredients + match.missingTools).joined(separator: "、")",
+                                  text: "还缺 \(match.lackCount) 样：\((match.missingIngredients + match.missingTools).joined(separator: "、"))",
                                   tint: Color(hex: "8E6220"),
                                   background: Color(hex: "FCF0DF"))
                     }
 
                     ingredientsSection
                     toolsSection
+                    detailSections
                     stepsSection
+                    sourceSection
                 }
                 .padding(18)
             }
@@ -375,6 +367,160 @@ struct RecipeDetailSheet: View {
                 .padding(.horizontal, 13)
                 .card(padding: 4)
             }
+        }
+    }
+
+    /// 解析 detailJSON（内置菜谱的四段详情）
+    private var detail: RecipeDetail? {
+        guard !recipe.detailJSON.isEmpty,
+              let data = recipe.detailJSON.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(RecipeDetail.self, from: data) else {
+            return nil
+        }
+        return decoded
+    }
+
+    @ViewBuilder
+    private var detailSections: some View {
+        if let d = detail {
+            // 简介
+            if !d.description.isEmpty {
+                Text(d.description)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.ink2)
+                    .lineSpacing(4)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(hex: "F6F3EE"))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            // ② 材料处理过程
+            if !d.prep.isEmpty {
+                detailBlock(title: "材料处理", count: "\(d.prep.count) 步") {
+                    ForEach(d.prep.sorted { $0.order < $1.order }, id: \.self) { p in
+                        detailStepRow(text: p.text, duration: p.duration, heat: nil, cue: nil)
+                    }
+                }
+            }
+
+            // ③ 调味配比
+            if !d.ratios.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("调味配比").font(.system(size: 14, weight: .bold))
+                        Text("\(d.ratios.count) 组").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    }
+                    ForEach(d.ratios, id: \.self) { ratio in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(ratio.name).font(.system(size: 12, weight: .semibold))
+                            HStack(spacing: 5) {
+                                ForEach(ratio.parts, id: \.self) { part in
+                                    Text(part)
+                                        .font(.system(size: 11))
+                                        .padding(.horizontal, 7).padding(.vertical, 4)
+                                        .background(Color(hex: "EFE9DE"))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                }
+                            }
+                        }
+                        .padding(11)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(hex: "FAF7F2"))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+            }
+
+            // ④ 烹饪要求（带火候/时长/判断标准标注）
+            if !d.cooking.isEmpty {
+                detailBlock(title: "烹饪步骤", count: "\(d.cooking.count) 步") {
+                    ForEach(d.cooking.sorted { $0.order < $1.order }, id: \.self) { c in
+                        detailStepRow(text: c.text, duration: c.duration, heat: c.heat, cue: c.cue)
+                    }
+                }
+            }
+
+            // 注意事项
+            if !d.notes.isEmpty {
+                detailBlock(title: "关键提示", count: nil) {
+                    ForEach(d.notes, id: \.self) { note in
+                        Text("· \(note)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.ink2)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var sourceSection: some View {
+        if let d = detail {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("菜谱来源：HowToCook（Unlicense 公有领域）")
+                if d.needsReview {
+                    Text("部分用量以原文表达为准，建议核对来源后再下锅。")
+                        .foregroundStyle(Color(hex: "A6522B"))
+                }
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(Theme.muted)
+            .padding(.top, 4)
+        }
+    }
+
+    private func detailBlock<Content: View>(title: String, count: String?,
+                                            @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(title).font(.system(size: 14, weight: .bold))
+                if let count { Text(count).font(.system(size: 11)).foregroundStyle(Theme.muted) }
+            }
+            VStack(alignment: .leading, spacing: 10) { content() }
+        }
+    }
+
+    private func detailStepRow(text: String, duration: String?, heat: String?, cue: String?) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(text)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 3) {
+                if let heat {
+                    Text(heatLabel(heat)).font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(Color(hex: "F6E3D8"))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .foregroundStyle(Color(hex: "A6522B"))
+                }
+                if let duration {
+                    Text(duration).font(.system(size: 10))
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(Color(hex: "EFE9DE"))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                if let cue {
+                    Text(cue).font(.system(size: 10))
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(Color(hex: "E2EFE2"))
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .foregroundStyle(Color(hex: "3E7048"))
+                }
+            }
+        }
+    }
+
+    private func heatLabel(_ heat: String) -> String {
+        switch heat {
+        case "high": return "大火"
+        case "medium": return "中火"
+        case "medium-low": return "中小火"
+        case "low": return "小火"
+        case "off": return "关火"
+        default: return heat
         }
     }
 

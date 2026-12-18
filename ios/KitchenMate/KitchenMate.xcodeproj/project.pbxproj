@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B212F197BD54E6DE1FDCD03B /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2FD158761533AD447D285A /* App.swift */; };
 		A127C0A9BBDB2794786668F3 /* DomainModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012F927CB599A16374B2274B /* DomainModels.swift */; };
+		AE6C85BD079C628FA5088270 /* BuiltinRecipeLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7755536407A243485FAC8E3B /* BuiltinRecipeLoader.swift */; };
 		F089678DED97A84CF36AFB9B /* FridgeRecognitionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE4B7A627AD5BFDBF998D63 /* FridgeRecognitionService.swift */; };
 		D3F4010AC4258994AB97D83C /* ImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BCB42149F148E368D5C068A /* ImageStore.swift */; };
 		B1B9947EABF1CB5D4D5D26A1 /* InventoryEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0647554D56462BC8F14D428B /* InventoryEngine.swift */; };
@@ -16,7 +17,6 @@
 		E26E55F449D4B6B14866623A /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 804514FDC68CFAA6FC81E318 /* NotificationService.swift */; };
 		08964DEF30D2E13E786586F6 /* RecommendationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F280F2EE0A93DBAD4259446 /* RecommendationEngine.swift */; };
 		A5EDCA2664D2CF96189578D2 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF6EF821C4A5FF5CE8BC933 /* SeedData.swift */; };
-		7D0D879253077E1A3FDE74B6 /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B647D92984FD521EFDE718B /* SyncCoordinator.swift */; };
 		0AE20BC4919A421747DE923E /* CheckinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6037F52B9B14102E77DEDD58 /* CheckinView.swift */; };
 		B04AB36034B0ECF55922E449 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419DED7264CC53E5C0E07CC9 /* DesignSystem.swift */; };
 		AE67A74B850A0FEA1996419E /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A460A4F2FFBE2426A6C60C87 /* DiscoverView.swift */; };
@@ -27,11 +27,13 @@
 		F9B88D707AF331BD401EF22D /* RecipeEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3050BF9FC43A53A60FAEA5 /* RecipeEditorSheet.swift */; };
 		61DF7FE058D6ABCA9E42CA75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A3F82150DADA04C6605EB1FB /* Assets.xcassets */; };
 		A3DEFBED843225CE5DC7BBA9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC606543548CFB5DDBAD1B23 /* PrivacyInfo.xcprivacy */; };
+		9C08D4DC5B38066B34DFC65D /* recipes.json in Resources */ = {isa = PBXBuildFile; fileRef = 356B324EE0E25FFB434DAE26 /* recipes.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		AE2FD158761533AD447D285A /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App.swift"; sourceTree = "<group>"; };
 		012F927CB599A16374B2274B /* DomainModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DomainModels.swift"; sourceTree = "<group>"; };
+		7755536407A243485FAC8E3B /* BuiltinRecipeLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BuiltinRecipeLoader.swift"; sourceTree = "<group>"; };
 		9AE4B7A627AD5BFDBF998D63 /* FridgeRecognitionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FridgeRecognitionService.swift"; sourceTree = "<group>"; };
 		6BCB42149F148E368D5C068A /* ImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageStore.swift"; sourceTree = "<group>"; };
 		0647554D56462BC8F14D428B /* InventoryEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InventoryEngine.swift"; sourceTree = "<group>"; };
@@ -39,7 +41,6 @@
 		804514FDC68CFAA6FC81E318 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NotificationService.swift"; sourceTree = "<group>"; };
 		3F280F2EE0A93DBAD4259446 /* RecommendationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecommendationEngine.swift"; sourceTree = "<group>"; };
 		3EF6EF821C4A5FF5CE8BC933 /* SeedData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SeedData.swift"; sourceTree = "<group>"; };
-		7B647D92984FD521EFDE718B /* SyncCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyncCoordinator.swift"; sourceTree = "<group>"; };
 		6037F52B9B14102E77DEDD58 /* CheckinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CheckinView.swift"; sourceTree = "<group>"; };
 		419DED7264CC53E5C0E07CC9 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DesignSystem.swift"; sourceTree = "<group>"; };
 		A460A4F2FFBE2426A6C60C87 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiscoverView.swift"; sourceTree = "<group>"; };
@@ -50,6 +51,7 @@
 		7A3050BF9FC43A53A60FAEA5 /* RecipeEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecipeEditorSheet.swift"; sourceTree = "<group>"; };
 		A3F82150DADA04C6605EB1FB /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
 		BC606543548CFB5DDBAD1B23 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		356B324EE0E25FFB434DAE26 /* recipes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "recipes.json"; sourceTree = "<group>"; };
 		D1B914D3198C7162FA718DFA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		15DD17F9EB6F6A8E7444A15A /* KitchenMate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KitchenMate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -89,6 +91,7 @@
 		CF9496E6C041EAA828B84D34 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				7755536407A243485FAC8E3B /* BuiltinRecipeLoader.swift */,
 				9AE4B7A627AD5BFDBF998D63 /* FridgeRecognitionService.swift */,
 				6BCB42149F148E368D5C068A /* ImageStore.swift */,
 				0647554D56462BC8F14D428B /* InventoryEngine.swift */,
@@ -96,7 +99,6 @@
 				804514FDC68CFAA6FC81E318 /* NotificationService.swift */,
 				3F280F2EE0A93DBAD4259446 /* RecommendationEngine.swift */,
 				3EF6EF821C4A5FF5CE8BC933 /* SeedData.swift */,
-				7B647D92984FD521EFDE718B /* SyncCoordinator.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -121,6 +123,7 @@
 			children = (
 				A3F82150DADA04C6605EB1FB /* Assets.xcassets */,
 				BC606543548CFB5DDBAD1B23 /* PrivacyInfo.xcprivacy */,
+				356B324EE0E25FFB434DAE26 /* recipes.json */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -194,6 +197,7 @@
 			files = (
 				61DF7FE058D6ABCA9E42CA75 /* Assets.xcassets in Resources */,
 				A3DEFBED843225CE5DC7BBA9 /* PrivacyInfo.xcprivacy in Resources */,
+				9C08D4DC5B38066B34DFC65D /* recipes.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -206,6 +210,7 @@
 			files = (
 				B212F197BD54E6DE1FDCD03B /* App.swift in Sources */,
 				A127C0A9BBDB2794786668F3 /* DomainModels.swift in Sources */,
+				AE6C85BD079C628FA5088270 /* BuiltinRecipeLoader.swift in Sources */,
 				F089678DED97A84CF36AFB9B /* FridgeRecognitionService.swift in Sources */,
 				D3F4010AC4258994AB97D83C /* ImageStore.swift in Sources */,
 				B1B9947EABF1CB5D4D5D26A1 /* InventoryEngine.swift in Sources */,
@@ -213,7 +218,6 @@
 				E26E55F449D4B6B14866623A /* NotificationService.swift in Sources */,
 				08964DEF30D2E13E786586F6 /* RecommendationEngine.swift in Sources */,
 				A5EDCA2664D2CF96189578D2 /* SeedData.swift in Sources */,
-				7D0D879253077E1A3FDE74B6 /* SyncCoordinator.swift in Sources */,
 				0AE20BC4919A421747DE923E /* CheckinView.swift in Sources */,
 				B04AB36034B0ECF55922E449 /* DesignSystem.swift in Sources */,
 				AE67A74B850A0FEA1996419E /* DiscoverView.swift in Sources */,

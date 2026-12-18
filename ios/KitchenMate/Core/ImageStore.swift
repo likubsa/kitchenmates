@@ -4,10 +4,9 @@ import UIKit
 /// 厨具实物图片服务。
 ///
 /// 职责：
-/// 1. 从相机 / 相册获取图片
-/// 2. 用 ImageIO 压缩为缩略图（长边 320px，JPEG 0.72），保证离线可用且不撑爆存储
-/// 3. 写入本地沙盒，返回相对路径供 SwiftData 存储
-/// 4. 联网时把同一文件上传到 Supabase Storage
+/// 1. 用 ImageIO 压缩为缩略图（长边 320px，JPEG 0.72），不撑爆存储
+/// 2. 写入本地沙盒，返回相对路径供 SwiftData 存储
+/// 3. 图片只存本机，不联网、不同步
 ///
 /// 本地路径结构：Application Support/kitchenmate/thumbnails/<itemUUID>.jpg
 @MainActor
@@ -95,55 +94,14 @@ final class ImageStore: ObservableObject {
         return resized.jpegData(compressionQuality: compressionQuality)
     }
 
-    // MARK: - 同步
-
-    /// 把本地缩略图上传到 Supabase Storage
-    /// - bucket: `kitchen-items`
-    /// - path:  `thumbnails/<itemUUID>.jpg`
-    /// - 失败时保留 imageSynced = false，等下次同步重试
-    func uploadToCloud(itemUUID: UUID, remotePath: String, baseURL: URL, anonKey: String) async throws {
-        let local = fileURL(for: itemUUID)
-        guard fileManager.fileExists(atPath: local.path) else {
-            throw ImageStoreError.fileMissing
-        }
-
-        let uploadURL = baseURL
-            .appendingPathComponent("storage/v1/object")
-            .appendingPathComponent(ImageStore.bucket)
-            .appendingPathComponent(remotePath)
-
-        var request = URLRequest(url: uploadURL)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(anonKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
-        request.setValue("true", forHTTPHeaderField: "x-upsert")
-
-        request.httpBody = try Data(contentsOf: local)
-
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw ImageStoreError.uploadFailed
-        }
-    }
-
-    static let bucket = "kitchen-items"
-
-    /// 远端存储路径
-    static func remotePath(for itemUUID: UUID) -> String {
-        "thumbnails/\(itemUUID.uuidString).jpg"
-    }
 }
 
 enum ImageStoreError: LocalizedError {
     case compressionFailed
-    case fileMissing
-    case uploadFailed
 
     var errorDescription: String? {
         switch self {
         case .compressionFailed: return "图片压缩失败"
-        case .fileMissing: return "本地图片文件不存在"
-        case .uploadFailed: return "图片上传失败"
         }
     }
 }

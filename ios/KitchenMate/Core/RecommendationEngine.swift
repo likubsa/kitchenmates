@@ -47,7 +47,7 @@ struct RecipeMatch {
 
 // MARK: - 替代建议表
 
-/// 缺少某食材时可用的替代品。真实项目中应由云端菜谱库下发并做本地缓存。
+/// 缺少某食材时可用的替代品。内置于 App，离线可用。
 enum SubstituteTable {
     static let mapping: [String: String] = [
         "香醋": "白醋或柠檬汁",
@@ -103,7 +103,7 @@ enum SubstituteTable {
 // MARK: - 推荐引擎
 
 /// 本地规则推荐引擎。
-/// 完全离线可用，不依赖任何网络请求；联网时云端排序结果与本地结果合并。
+/// 完全离线可用，不依赖任何网络请求。
 struct RecommendationEngine {
 
     /// 构造一次"厨房快照"，避免在打分过程中反复查询数据库。

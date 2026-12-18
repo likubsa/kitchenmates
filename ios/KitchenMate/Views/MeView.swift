@@ -6,7 +6,6 @@ import AVFoundation
 
 struct MeView: View {
     @Environment(KitchenStore.self) private var store
-    @Environment(NetworkMonitor.self) private var network
     @State private var showingResetAlert = false
     @State private var showingCamera = false
     @State private var showingCycleConfig = false
@@ -16,7 +15,7 @@ struct MeView: View {
             VStack(spacing: 14) {
                 profileCard
                 reminderPanel
-                syncCard
+                localDataCard
                 settingsGroup
                 dataGroup
                 Text("厨伴 KitchenMate · iOS 原型 v0.1\n数据保存在本机 SwiftData，离线可用")
@@ -97,73 +96,42 @@ struct MeView: View {
         .card()
     }
 
-    private var syncCard: some View {
-        let pending = store.sync.pendingCount
-        return VStack(alignment: .leading, spacing: 10) {
+    private var localDataCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("数据同步")
+                Text("数据存储")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text(statusText(pending))
+                Text("仅本机")
                     .font(.system(size: 10.5, weight: .bold))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(Capsule().fill(statusColor(pending)))
-                    .foregroundStyle(statusColor(pending))
+                    .background(Capsule().fill(Color(hex: "40704A")))
+                    .foregroundStyle(.white)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 7) {
-                    Text("状态").frame(width: 52, alignment: .leading)
-                    Text(network.isOnline ? "在线 · 变更实时写入云端" : "离线 · 变更暂存本地")
+                    Text("位置").frame(width: 52, alignment: .leading)
+                    Text("本机 SwiftData，不上传任何数据")
                 }
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.ink2)
 
-                if let last = store.sync.lastSyncedAt {
-                    HStack(spacing: 7) {
-                        Text("上次同步").frame(width: 52, alignment: .leading)
-                        Text(last.formatted(date: .omitted, time: .shortened))
-                    }
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.ink2)
+                HStack(spacing: 7) {
+                    Text("网络").frame(width: 52, alignment: .leading)
+                    Text("核心功能完全离线可用")
                 }
-            }
-
-            if pending > 0 && network.isOnline {
-                Button {
-                    Task { await store.sync.replay() }
-                } label: {
-                    Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.accent))
-                        .foregroundStyle(.white)
-                }
-                .buttonStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.ink2)
             }
         }
         .card()
     }
 
-    private func statusText(_ pending: Int) -> String {
-        if !network.isOnline { return "离线模式" }
-        return pending > 0 ? "\(pending) 项待同步" : "已同步"
-    }
-
-    private func statusColor(_ pending: Int) -> Color {
-        if !network.isOnline { return Color(hex: "9A6A22") }
-        return pending > 0 ? Color(hex: "9A6A22") : Color(hex: "40704A")
-    }
-
     private var settingsGroup: some View {
         VStack(spacing: 0) {
-            SettingRow(icon: "wifi", title: "联网使用", value: network.isOnline ? "已开启" : "已关闭") {
-                network.toggleSimulation()
-            }
-            Divider().padding(.leading, 46)
-            SettingRow(icon: "sparkles", title: "智能推荐", value: "本地规则 + 云端精选") {}
+            SettingRow(icon: "sparkles", title: "智能推荐", value: "本地规则引擎") {}
             Divider().padding(.leading, 46)
             SettingRow(icon: "refrigerator", title: "冰箱空间管理",
                        value: "\(store.compartments.count) 个空间") {}

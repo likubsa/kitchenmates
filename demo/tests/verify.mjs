@@ -3,7 +3,7 @@
  *
  * 用真实浏览器跑一遍关键路径，覆盖七项功能：
  *   ① 拍照/手动建模入口   ② 物品按层复现   ③ 厨具与调味品分类
- *   ④ 联网/离线双模       ⑤ 冷藏门储物格   ⑥ 厨具实物图片
+ *   ④ 纯本地数据存储      ⑤ 冷藏门储物格   ⑥ 厨具实物图片
  *   ⑦ 周期盘点提醒与快速确认
  *
  * 运行方式（需先起一个本地静态服务器）：
@@ -163,33 +163,28 @@ try {
   }
 
   // ------------------------------------------------------------------
-  section('④ 联网 / 离线双模');
+  section('④ 纯本地数据存储');
   await page.click('.tab[data-id="me"]');
   await page.waitForTimeout(250);
-  await page.click('.set-row[data-act="toggleNet"]');
-  await page.waitForTimeout(300);
+  const localText = await page.locator('#content').innerText();
+  check('我的页显示「仅本机」存储状态', localText.includes('仅本机'));
+  check('联网开关已移除', (await page.locator('[data-act="toggleNet"]').count()) === 0);
+  check('状态栏显示本地模式', (await page.locator('#sbNet').innerText()).includes('本地'));
   await page.click('.tab[data-id="discover"]');
   await page.waitForTimeout(300);
-  check('切到离线后出现离线横幅',
-    (await page.locator('.net-banner.offline').count()) > 0);
-  check('发现页显示离线模式说明',
-    (await page.locator('#content').innerText()).includes('离线'));
-  await page.click('.tab[data-id="me"]');
-  await page.click('.set-row[data-act="toggleNet"]');
-  await page.waitForTimeout(300);
-  await page.click('.tab[data-id="discover"]');
-  await page.waitForTimeout(300);
-  check('切回联网后离线横幅消失',
+  check('发现页显示内置菜谱与离线说明',
+    (await page.locator('#content').innerText()).includes('本地规则推荐'));
+  check('发现页无离线横幅残留',
     (await page.locator('.net-banner.offline').count()) === 0);
 
   // ------------------------------------------------------------------
-  section('推荐联动：删掉鸡蛋 → 番茄炒蛋缺 1 样');
+  section('推荐联动：删掉鸡蛋 → 西红柿炒鸡蛋缺 1 样');
   await page.click('.tab[data-id="discover"]');
   await page.waitForTimeout(300);
-  const tomatoBefore = page.locator('.rcard', { hasText: '番茄炒蛋' }).first();
-  check('发现页有「番茄炒蛋」卡片', (await tomatoBefore.count()) === 1);
+  const tomatoBefore = page.locator('.rcard', { hasText: '西红柿炒鸡蛋' }).first();
+  check('发现页有「西红柿炒鸡蛋」卡片', (await tomatoBefore.count()) === 1);
   const beforeText = await tomatoBefore.innerText();
-  check('初始状态番茄炒蛋食材齐全（无缺口提示）',
+  check('初始状态西红柿炒鸡蛋食材齐全（无缺口提示）',
     !beforeText.includes('还缺'), beforeText.replace(/\s+/g, ' ').slice(0, 60));
 
   await page.click('.tab[data-id="fridge"]');
@@ -203,9 +198,9 @@ try {
 
   await page.click('.tab[data-id="discover"]');
   await page.waitForTimeout(300);
-  const tomatoAfter = page.locator('.rcard', { hasText: '番茄炒蛋' }).first();
+  const tomatoAfter = page.locator('.rcard', { hasText: '西红柿炒鸡蛋' }).first();
   const afterText = await tomatoAfter.innerText();
-  check('删除鸡蛋后「番茄炒蛋」变为缺 1 样',
+  check('删除鸡蛋后「西红柿炒鸡蛋」变为缺 1 样',
     afterText.includes('还缺 1 样') || afterText.includes('还缺'),
     afterText.replace(/\s+/g, ' ').slice(0, 60));
 
