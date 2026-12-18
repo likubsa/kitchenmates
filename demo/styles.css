@@ -1006,6 +1006,26 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
 .small-note { font-size:11px; color:var(--muted); line-height:1.6; }
 .pill-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 
+/* PWA 安装引导 */
+.pwa-steps { padding:4px 0; }
+.pwa-step {
+  display:flex; gap:11px; align-items:flex-start;
+  padding:11px 0; border-bottom:1px solid var(--line-2);
+}
+.pwa-step:last-child { border-bottom:none; }
+.pwa-step .pn {
+  flex:0 0 22px; height:22px; border-radius:50%;
+  background:var(--accent-sf); color:var(--accent-dk);
+  font-size:11.5px; font-weight:600; text-align:center; line-height:22px;
+}
+.pwa-step b { font-size:12.5px; color:var(--ink); }
+.pwa-step i { display:block; font-style:normal; font-size:11px; color:var(--muted); margin-top:3px; line-height:1.55; }
+.pwa-note {
+  margin-top:12px; padding:11px 12px; border-radius:var(--r-sm);
+  background:var(--bg-2); font-size:11px; line-height:1.7; color:var(--ink-2);
+}
+.pwa-note b { color:var(--ink); }
+
 /* 响应式 */
 @media (max-width: 1000px) {
   .stage { grid-template-columns:1fr; padding:24px 16px 40px; }

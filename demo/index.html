@@ -2,8 +2,19 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>厨伴 · KitchenMate — iOS 厨房 App 交互 Demo</title>
+
+<!-- PWA：可添加到 iPhone 主屏幕，全屏运行、离线可用、无需签名与开发者账号 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#DD6238">
+<meta name="description" content="不打开冰箱就知道里面有什么：离线可用的厨房库存、菜谱推荐与周期盘点。">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="厨伴">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -92,5 +103,13 @@
 
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script>
+// Service Worker：仅在 http/https 下注册（file:// 双击打开时静默跳过）
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
 </body>
 </html>

@@ -4,6 +4,8 @@
 
 /* ---------- 图标 ---------- */
 const I = {
+  download:'<svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>',
+  check:   '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
   fridge:  '<svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M5 10h14"/><path d="M8 6v2M8 13v2"/></svg>',
   camera:  '<svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   plus:    '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
@@ -284,10 +286,20 @@ function readImageAsThumb(file, maxSize) {
 }
 
 /** 触发系统文件选择器 */
-function pickImageFile(cb) {
+/**
+ * 唤起系统图片选择。
+ * @param {Function} cb      选中文件后的回调
+ * @param {boolean} camera   true = 直接调相机（capture="environment"）；
+ *                           false = 相册/文件选择器。iOS Safari 主屏 PWA 上
+ *                           capture 会直调原生相机，与原生 App 体验一致。
+ */
+function pickImageFile(cb, camera = false) {
   const inp = document.createElement('input');
   inp.type = 'file';
   inp.accept = 'image/*';
+  if (camera) {
+    inp.setAttribute('capture', 'environment');
+  }
   inp.style.display = 'none';
   document.body.appendChild(inp);
   inp.addEventListener('change', () => {
@@ -296,6 +308,18 @@ function pickImageFile(cb) {
     if (f) cb(f);
   });
   inp.click();
+}
+
+/* ============================================================
+   PWA 安装检测：是否以独立应用（主屏图标）运行
+   ============================================================ */
+function isStandalone() {
+  return (window.navigator.standalone === true) ||
+         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+}
+function isiOS() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 /* ============================================================
@@ -844,6 +868,17 @@ function renderMe() {
         <span class="set-label">我的自定义菜谱</span>
         <span class="set-value">${state.customRecipes.length} 道</span>
       </div>
+      ${!isStandalone() ? `
+      <div class="set-row" data-act="installPwa">
+        <span class="set-ico">${I.download || I.cloud}</span>
+        <span class="set-label">安装到手机主屏幕</span>
+        <span class="set-value">离线可用 · 免签名</span>
+      </div>` : `
+      <div class="set-row">
+        <span class="set-ico">${I.check || I.sparkle}</span>
+        <span class="set-label">已安装到主屏幕</span>
+        <span class="set-value">纯离线运行</span>
+      </div>`}
     </div>
 
     <div class="set-group">
@@ -1861,6 +1896,7 @@ function bindEvents() {
       }
       case 'kitPhotoPick': {
         const kind = t.dataset.kind, id = t.dataset.id;
+        const fromCamera = t.dataset.src === 'camera';
         const x = state.kitchen[kind].find(i => i.id === id);
         if (!x) break;
         pickImageFile(async file => {
@@ -1874,7 +1910,7 @@ function bindEvents() {
           } catch (e) {
             toast('图片读取失败，请换一张试试');
           }
-        });
+        }, fromCamera);
         break;
       }
       case 'kitPhotoRemove': {
@@ -1984,6 +2020,36 @@ function bindEvents() {
       }
       case 'resetAll': {
         state = seedState(); render(); toast('已重置'); break;
+      }
+      case 'installPwa': {
+        openSheet(`
+          <div class="sheet-grab"></div>
+          <div class="sheet-head">
+            <div>
+              <div class="sheet-title">安装到主屏幕</div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:3px">像 App 一样全屏使用，离线可用，无需签名</div>
+            </div>
+            <button class="sheet-close" data-act="close">${I.x}</button>
+          </div>
+          <div class="sheet-body">
+            <div class="pwa-steps">
+              <div class="pwa-step"><span class="pn">1</span><div><b>用 Safari 打开本页</b><br><i>iPhone 上必须用 Safari，其他浏览器安装了也无法收到推送</i></div></div>
+              <div class="pwa-step"><span class="pn">2</span><div><b>点底部「分享」按钮</b><br><i>方框带向上箭头的那个图标</i></div></div>
+              <div class="pwa-step"><span class="pn">3</span><div><b>选「添加到主屏幕」</b><br><i>iOS 26 起「以网页 App 打开」默认开启，保持开启</i></div></div>
+              <div class="pwa-step"><span class="pn">4</span><div><b>从桌面图标打开</b><br><i>全屏运行、无地址栏；首次联网打开后即可离线使用</i></div></div>
+            </div>
+            <div class="pwa-note">
+              <b>与原生 App 的差别（诚实说明）</b><br>
+              • 周期提醒：应用内红色角标提示，<b>不是</b>系统级定时通知；真正的定时推送需要服务器 + Web Push。<br>
+              • 拍照识别：调用系统相机没问题，但没有端侧 Core ML 分割，当前用启发式分层兜底。<br>
+              • 数据：保存在本机浏览器存储，长期不使用可能被系统清理，建议定期「导出数据」备份。
+            </div>
+            ${isiOS() ? '' : '<div class="pwa-note">当前不是 iOS 设备。在 Chrome/Edge 上可用地址栏的「安装应用」按钮安装。</div>'}
+          </div>
+          <div class="sheet-foot">
+            <button class="btn block" data-act="close">知道了</button>
+          </div>`);
+        break;
       }
       case 'help': toast('交互原型 v0.1 · 由移动应用开发专家生成'); break;
     }

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "demo:verify": "node demo/tests/verify.mjs",
+    "demo:pwa": "node demo/tests/pwa_verify.mjs",
     "demo:serve": "python -m http.server 8123",
     "verify": "python tools/verify_all.py",
     "verify:fast": "python tools/verify_all.py --fast"

@@ -1,6 +1,24 @@
-# 厨伴 KitchenMate · 交互 Demo
+# 厨伴 KitchenMate · 交互 Demo / 可安装 PWA
 
-> 一个 iOS 厨房助手的**可点击交互原型**。纯前端实现，浏览器直接打开即可体验，无需安装任何依赖。
+> 一个 iOS 厨房助手的**可点击交互原型**，同时是**可装到 iPhone 主屏幕、离线可用的 PWA**。
+> 纯前端实现，无需 $99 开发者账号、无需签名、无 7 天重签。
+
+---
+
+## 在 iPhone 上真机使用（PWA）
+
+1. 把 `demo/` 部署到任意免费 HTTPS 托管（GitHub Pages / Cloudflare Pages / Netlify 均可）
+2. iPhone **Safari** 打开该网址
+3. 分享按钮 → 「添加到主屏幕」→ 从桌面图标打开
+
+装好后全屏运行、无地址栏；首次联网打开后断网也能用。拍照会调起原生相机。
+
+**与原生 App 的差别（诚实说明）**：
+- 周期提醒是**应用内角标**，不是系统级定时通知（iOS Web Push 必须有服务器）
+- 没有端侧 Core ML 分割（当前本就是启发式分层兜底）
+- 数据存本机浏览器存储，长期不用可能被系统清理，建议定期「导出数据」
+
+详见 [`docs/验证指南.md`](../docs/验证指南.md) §1.5。
 
 ---
 
@@ -56,8 +74,12 @@ demo/
 ├── data.js         种子数据：冰箱结构（含门格）/ 26 种食材 / 14 厨具 / 14 调料 / 18 道菜谱
 │                   + 周期算法常量（人数系数 / 频率系数 / 类别权重）
 ├── app.js          应用逻辑：推荐引擎、拖拽分层（含门格）、拍照流程、离线队列、
-│                   厨具图片上传、周期盘点提醒
-├── tests/verify.mjs  真实浏览器回归验证（35 项断言，覆盖全部七项功能）
+│                   厨具图片上传、周期盘点提醒、PWA 安装检测
+├── manifest.webmanifest  PWA 安装元数据（standalone / 图标 / 主题色）
+├── sw.js           Service Worker：预缓存 App shell，离线可用
+├── icons/          192 / 512 / apple-touch 图标（由 make_icons.py 生成，无 PIL 依赖）
+├── tests/verify.mjs     真实浏览器回归验证（35 项断言，覆盖全部七项功能）
+├── tests/pwa_verify.mjs PWA 安装与离线回归（18 项断言）
 └── shots/          主流程截图（覆盖全部主流程）
 ```
 
@@ -69,9 +91,13 @@ Demo 的七项功能有**真实浏览器回归脚本**，不是靠人肉点一�
 
 ```bash
 cd <仓库根目录>
+npm install                         # 只装 playwright-core 驱动库，不下载浏览器
+python tools/verify_all.py          # 一条命令：功能回归 35 项 + PWA 18 项 + 静态检查
+
+# 或单独跑
 python -m http.server 8123          # 起静态服务
-npm i playwright-core               # 只装驱动库，不下载浏览器
-node demo/tests/verify.mjs          # 驱动本机已安装的 Chrome
+node demo/tests/verify.mjs          # 功能回归（35 项）
+node demo/tests/pwa_verify.mjs      # PWA 安装与离线（18 项）
 ```
 
 覆盖范围（35 项断言）：
