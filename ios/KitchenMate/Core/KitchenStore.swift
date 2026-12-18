@@ -29,6 +29,16 @@ enum RecipeFilter: Hashable, Identifiable {
         case .almostReady: return "差一点"
         }
     }
+
+    /// UI 层筛选枚举 → 推荐引擎筛选枚举（两者 case 一一对应）
+    var engineFilter: RecommendationEngine.Filter {
+        switch self {
+        case .all: return .all
+        case .category(let c): return .category(c)
+        case .readyOnly: return .readyOnly
+        case .almostReady: return .almostReady
+        }
+    }
 }
 
 // MARK: - 厨房清单分类
@@ -118,7 +128,7 @@ final class KitchenStore {
         compartments = (try? modelContext.fetch(compFetch)) ?? []
 
         // 家庭画像：不存在则创建默认值
-        if let stored = try? modelContext.fetch(profileFetch).first, let stored {
+        if let stored = try? modelContext.fetch(profileFetch).first {
             household = stored
         } else {
             let profile = HouseholdProfile()
@@ -259,12 +269,12 @@ final class KitchenStore {
 
     /// 当前推荐结果（已按筛选过滤）
     var matches: [RecipeMatch] {
-        engine.apply(recipeFilter, to: rankedMatches)
+        engine.apply(recipeFilter.engineFilter, to: rankedMatches)
     }
 
     /// 各筛选项下的数量，用于标签角标
     func count(for filter: RecipeFilter) -> Int {
-        engine.apply(filter, to: rankedMatches).count
+        engine.apply(filter.engineFilter, to: rankedMatches).count
     }
 
     /// 临期与过期食材

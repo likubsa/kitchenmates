@@ -232,7 +232,7 @@ final class InventoryEngineTests: XCTestCase {
         try env.context.save()
 
         XCTAssertEqual(removed, 1)
-        XCTAssertEqual(env.context.fetch(FetchDescriptor<FoodItem>()).count, 1)
+        XCTAssertEqual(try env.context.fetch(FetchDescriptor<FoodItem>()).count, 1)
     }
 
     /// 厨房物品盘点：标记「没了」只置为未拥有，不删除（保留历史）
@@ -252,11 +252,11 @@ final class InventoryEngineTests: XCTestCase {
 
         XCTAssertEqual(removed, 1)
         XCTAssertFalse(tool.isOwned)
-        XCTAssertEqual(env.context.fetch(FetchDescriptor<KitchenItem>()).count, 1)
+        XCTAssertEqual(try env.context.fetch(FetchDescriptor<KitchenItem>()).count, 1)
     }
 
     /// 「确认无更新」：只推进盘点时间，不动任何条目
-    func testConfirmNoChangeOnlyAdvancesTimestamp() {
+    func testConfirmNoChangeOnlyAdvancesTimestamp() throws {
         let food = FoodItem(name: "鸡蛋")
         env.context.insert(food)
 
@@ -269,12 +269,12 @@ final class InventoryEngineTests: XCTestCase {
 
         XCTAssertEqual(record.kind, .fridge)
         XCTAssertEqual(record.lastCount, 7)
-        XCTAssertEqual(env.context.fetch(FetchDescriptor<FoodItem>()).count, 1)
-        XCTAssertEqual(env.context.fetch(FetchDescriptor<InventoryCheckin>()).count, 1)
+        XCTAssertEqual(try env.context.fetch(FetchDescriptor<FoodItem>()).count, 1)
+        XCTAssertEqual(try env.context.fetch(FetchDescriptor<InventoryCheckin>()).count, 1)
     }
 
     /// 重复确认：更新同一条记录，而不是新建
-    func testConfirmNoChangeUpdatesExistingRecord() {
+    func testConfirmNoChangeUpdatesExistingRecord() throws {
         let existing = InventoryCheckin(kind: .fridge, lastCheckedAt: TestDate.daysAgo(30), lastCount: 2)
         env.context.insert(existing)
 
@@ -287,6 +287,6 @@ final class InventoryEngineTests: XCTestCase {
 
         XCTAssertEqual(record.uuid, existing.uuid)
         XCTAssertEqual(record.lastCount, 5)
-        XCTAssertEqual(env.context.fetch(FetchDescriptor<InventoryCheckin>()).count, 1)
+        XCTAssertEqual(try env.context.fetch(FetchDescriptor<InventoryCheckin>()).count, 1)
     }
 }

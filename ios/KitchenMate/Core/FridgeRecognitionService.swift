@@ -102,10 +102,6 @@ final class FridgeRecognitionService: NSObject, ObservableObject {
 
         let width = cgSmall.width
         let height = cgSmall.height
-        guard let pixels = cgSmall.dataProvider?.data,
-              let buffer = CGDataProvider(data: pixels) else { return [] }
-
-        let bytesPerRow = buffer.size / height
         var grayscale = [UInt8](repeating: 0, count: width * height)
         guard let ctx = CGContext(data: &grayscale,
                                   width: width, height: height,
