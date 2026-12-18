@@ -196,9 +196,14 @@ body {
 .content {
   flex:1; overflow-y:auto; overflow-x:hidden;
   padding:4px 18px 22px;
-  scrollbar-width:none;
+  /* 第 10 项：显示细滚动条，让用户知道上下还有内容 */
+  scrollbar-width:thin;
+  scrollbar-color:rgba(120,150,170,.45) transparent;
 }
-.content::-webkit-scrollbar { display:none; }
+.content::-webkit-scrollbar { display:block; width:5px; }
+.content::-webkit-scrollbar-track { background:transparent; }
+.content::-webkit-scrollbar-thumb { background:rgba(120,150,170,.4); border-radius:6px; }
+.content::-webkit-scrollbar-thumb:hover { background:rgba(120,150,170,.62); }
 
 /* ==================== 底部 Tab ==================== */
 .tabbar {
@@ -834,8 +839,9 @@ body {
   display:grid; place-items:center; cursor:pointer;
 }
 .sheet-close svg { width:14px; height:14px; stroke:var(--ink-2); stroke-width:2.4; stroke-linecap:round; }
-.sheet-body { overflow-y:auto; padding:0 20px 20px; scrollbar-width:none; }
-.sheet-body::-webkit-scrollbar { display:none; }
+.sheet-body { overflow-y:auto; padding:0 20px 20px; scrollbar-width:thin; scrollbar-color:rgba(120,150,170,.45) transparent; }
+.sheet-body::-webkit-scrollbar { display:block; width:5px; }
+.sheet-body::-webkit-scrollbar-thumb { background:rgba(120,150,170,.4); border-radius:6px; }
 .sheet-foot { padding:12px 20px 26px; flex:none; border-top:1px solid var(--line-2); background:var(--bg); }
 
 .field { margin-bottom:13px; }
@@ -1042,6 +1048,142 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
 .recipe-source{margin-top:14px;padding:10px 12px;font-size:10.5px;line-height:1.7;color:var(--muted);border-top:1px dashed var(--line,#e0d9ce)}
 .recipe-source a{color:var(--accent,#DD6238);text-decoration:none}
 .review-hint{margin-top:4px;color:#A6522B}
+
+/* ============================================================
+   第六轮迭代新增：温度热区 / 冰箱样式 / 层号 / 临期入口 / 汇总等
+   ============================================================ */
+
+/* 第 1 项：温度整行可点大热区 */
+.comp-head.temp-hot {
+  width:100%; background:none; border:0; cursor:pointer; font-family:inherit;
+  padding:6px 6px; margin:-6px -6px 7px; border-radius:9px; transition:.14s var(--ease);
+  text-transform:uppercase;
+}
+.comp-head.temp-hot:hover { background:rgba(120,155,180,.10); }
+.comp-head.temp-hot:active { background:rgba(120,155,180,.18); }
+.temp-edit-ico { display:inline-flex; vertical-align:middle; margin-left:2px; opacity:.55; }
+.temp-edit-ico svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2.2; }
+.temp-presets { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.temp-preset {
+  padding:11px 8px; border-radius:10px; border:1.5px solid var(--line,#e8e2d8);
+  background:var(--surface,#faf7f2); font-family:inherit; font-size:13px; font-weight:600;
+  color:var(--ink); cursor:pointer; transition:.14s var(--ease);
+}
+.temp-preset.on { border-color:var(--accent,#DD6238); background:#FDF0E9; color:#B4512C; }
+.temp-preset:active { transform:scale(.97); }
+
+/* 第 6 项：冰箱样式选择器 */
+.style-picker { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.style-opt {
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:9px 3px 7px; border-radius:10px; border:1.5px solid var(--line,#e8e2d8);
+  background:var(--surface,#faf7f2); cursor:pointer; font-family:inherit;
+  transition:.14s var(--ease); color:var(--ink);
+}
+.style-opt.on { border-color:var(--accent,#DD6238); background:#FDF0E9; box-shadow:0 0 0 2px rgba(221,98,56,.12); }
+.style-opt b { font-size:11px; font-weight:700; }
+.style-opt i { font-size:8.5px; font-style:normal; color:var(--muted); line-height:1.2; text-align:center; }
+.so-ico { width:26px; height:32px; border:2px solid #7E96A6; border-radius:4px; position:relative; background:linear-gradient(#EEF4F8,#DCE8F0); }
+.so-ico::before { content:""; position:absolute; background:#7E96A6; }
+.so-single::before { left:4px; top:0; bottom:0; width:2px; }
+.so-single::after { content:""; position:absolute; right:4px; top:13px; width:6px; height:2px; background:#7E96A6; }
+.so-side-by-side::before { left:50%; top:0; bottom:0; width:2px; transform:translateX(-50%); }
+.so-side-by-side::after { content:""; position:absolute; left:6px; right:6px; top:14px; height:2px; background:#7E96A6; }
+.so-double::before { left:4px; top:0; bottom:0; width:2px; }
+.so-double::after { content:""; position:absolute; left:3px; right:3px; top:50%; height:2px; background:#7E96A6; }
+.so-four::before { left:50%; top:0; bottom:0; width:2px; transform:translateX(-50%); }
+.so-four::after { content:""; position:absolute; left:3px; right:3px; top:50%; height:2px; background:#7E96A6; }
+.field-hint { font-size:10.5px; line-height:1.55; color:var(--muted); margin-top:8px; }
+
+/* 门朝向设置（左右 / 门轴） */
+.door-orient { display:flex; flex-direction:column; gap:5px; margin:2px 0 8px; padding:7px; background:#F4F7F9; border-radius:8px; }
+.seg-mini { display:flex; gap:5px; }
+.seg-mini button {
+  flex:1; padding:5px 3px; font-size:10px; font-family:inherit; font-weight:600;
+  border:1px solid #D3DEE6; background:#fff; color:#6A8394; border-radius:6px; cursor:pointer;
+  transition:.14s var(--ease);
+}
+.seg-mini button.on { background:#3D7EA6; border-color:#3D7EA6; color:#fff; }
+.seg-mini button:active { transform:scale(.96); }
+
+/* 冰箱外壳样式标记 */
+.fridge-style-tag {
+  display:inline-flex; align-items:center; gap:3px; font-family:inherit; font-size:10.5px;
+  font-weight:700; color:#4A6C80; background:rgba(255,255,255,.78);
+  padding:4px 8px; border-radius:999px; border:1px solid rgba(120,155,180,.3); cursor:pointer;
+}
+.fridge-style-tag svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2.4; }
+.fridge-style-tag:active { background:#fff; }
+
+/* 第 6 项：门左右分布与开门方向示意 */
+.door-unit.dl::before { left:0; right:auto; }
+.door-unit.dr::before { left:auto; right:0; background:linear-gradient(180deg, rgba(192,87,76,.28), rgba(192,87,76,.10)); }
+.door-unit.hinge-r::before { left:auto; right:0; }
+.door-unit.hinge-r.dl::before { left:auto; right:0; }
+.hinge-ico { font-size:13px; font-weight:700; color:#5A7789; line-height:1; }
+.door-unit.hinge-r .hinge-ico { color:#B46356; }
+
+/* 第 7 项：层号徽标，强化真实层对应 */
+.tier-no {
+  display:inline-grid; place-items:center; min-width:15px; height:15px; padding:0 3px;
+  border-radius:5px; background:#7E96A6; color:#fff; font-size:9.5px; font-weight:800;
+  margin-right:1px;
+}
+.tier-no.sm { min-width:12px; height:12px; font-size:8px; border-radius:4px; background:#8FA9B8; }
+.shelf-tier { border-left:3px solid #B9CEDA; padding-left:9px; }
+.shelf-tier .shelf-label { color:#6E8798; }
+
+/* 第 7 项：实物缩略图 */
+.chip-f.has-photo { padding:0; overflow:hidden; background:#fff; border:1px solid var(--line,#e8e2d8); }
+.chip-f.has-photo img { width:100%; height:100%; object-fit:cover; display:block; border-radius:inherit; }
+.fitem-del {
+  margin-left:2px; width:15px; height:15px; border-radius:50%; border:0; padding:0;
+  background:rgba(217,122,110,.14); color:#C0574C; display:grid; place-items:center; cursor:pointer;
+  opacity:.62; transition:.14s var(--ease); flex:none;
+}
+.fitem-del:hover { opacity:1; background:rgba(217,122,110,.26); }
+.fitem-del:active { transform:scale(.85); }
+.fitem-del svg { width:9px; height:9px; stroke:currentColor; fill:none; stroke-width:2.8; stroke-linecap:round; }
+
+/* 第 3 项：添加面板中"已有"标记 */
+.gitem.in-stock { position:relative; border-color:#BFD4E0; }
+.in-stock-badge {
+  position:absolute; top:3px; right:3px; font-size:8px; font-weight:700;
+  color:#3D7EA6; background:#E7F0F6; padding:1px 4px; border-radius:5px; white-space:nowrap;
+}
+
+/* 第 9 项：临期入口置顶 */
+.expiring-entry {
+  width:100%; display:flex; align-items:center; gap:9px; margin:12px 0;
+  padding:11px 13px; border-radius:12px; border:1px solid var(--line,#e8e2d8);
+  background:var(--surface,#faf7f2); font-family:inherit; cursor:pointer; text-align:left;
+  transition:.14s var(--ease);
+}
+.expiring-entry.has { background:#FFF4E9; border-color:#EBCFA8; }
+.expiring-entry:active { transform:scale(.985); }
+.ee-ico { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:#EFE6D4; color:#A97B32; flex:none; }
+.ee-ico svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; }
+.expiring-entry.has .ee-ico { background:#F0D9AE; color:#8E6220; }
+.ee-text { flex:1; font-size:12.5px; font-weight:600; color:var(--ink); }
+.ee-text b { color:#B4512C; font-size:14px; }
+.ee-go { font-size:11px; font-weight:700; color:#A97B32; }
+
+/* 第 5 项：未到期显示"已更新" */
+.rr-actions.done { font-size:11px; font-weight:600; color:#5B8C5A; display:flex; align-items:center; gap:3px; white-space:nowrap; }
+.rr-actions.done svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2.6; }
+
+/* 第 11 项：厨房汇总卡片上移 */
+.kit-summary {
+  display:flex; align-items:center; gap:14px; margin:12px 0;
+  padding:12px 14px; border-radius:12px; background:linear-gradient(135deg,#FBE8DF,#FDF2EA);
+  border:1px solid #EFCFBE;
+}
+.ks-cell { display:flex; flex-direction:column; align-items:center; min-width:44px; }
+.ks-cell b { font-size:22px; font-weight:800; color:#C25A32; line-height:1.1; }
+.ks-cell span { font-size:10.5px; color:#A6522B; font-weight:600; }
+.ks-cell.muted b { color:#8E9AA3; }
+.ks-cell.muted span { color:#8E9AA3; }
+.ks-desc { flex:1; font-size:11.5px; color:#A6522B; font-weight:600; text-align:right; }
 
 /* 响应式 */
 @media (max-width: 1000px) {

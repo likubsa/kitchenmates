@@ -26,8 +26,31 @@ const RECIPE_CAT = {
                  冷冻室 2 层 + 冷冻门 1 格
    doors = 门上的储物格（冷藏室门格是乳饮/酱料/鸡蛋的主战场）
    ------------------------------------------------------------ */
+/* 冰箱外观样式：以人为基准观察，side = 门在人的左/右侧，hinge = 门轴向哪侧开
+   - single     单开门（一扇主门，hinge 决定左开/右开）
+   - side-by-side 对开门（左右两扇，各自 hinge 向外侧开）
+   - double     双开门（上下冷藏+冷冻，各自一扇门）
+   - four       十字四门（上左右 + 下左右）
+*/
+const FRIDGE_STYLES = [
+  { k: 'single',      label: '单开门',      doors: '一扇主门',     hint: '设门轴在左或在右' },
+  { k: 'side-by-side',label: '对开门',      doors: '左右两扇',     hint: '左门左开、右门右开' },
+  { k: 'double',      label: '双开门',      doors: '上下各一扇',   hint: '冷藏门 + 冷冻门' },
+  { k: 'four',        label: '十字四门',    doors: '上左右下左右', hint: '上层对开 + 下层对开' }
+];
+const DOOR_SIDES = [
+  { k: 'left',  label: '左门' },
+  { k: 'right', label: '右门' },
+  { k: 'single',label: '单门' }
+];
+const HINGE_DIRS = [
+  { k: 'left',  label: '左开（轴在左）' },
+  { k: 'right', label: '右开（轴在右）' }
+];
+
 const SEED_FRIDGE = {
   name: '主冰箱',
+  style: 'double',
   compartments: [
     {
       id: 'comp_cold', name: '冷藏室', type: 'fridge', temp: '2~6°C',
@@ -39,7 +62,7 @@ const SEED_FRIDGE = {
       ],
       doors: [
         {
-          id: 'door_cold', name: '冷藏门',
+          id: 'door_cold', name: '冷藏门', side: 'single', hinge: 'left',
           shelves: [
             { id:'dsh_c1', name:'上门格', note:'瓶装饮料/牛奶' },
             { id:'dsh_c2', name:'中门格', note:'酱料/开封调味' },
@@ -56,7 +79,7 @@ const SEED_FRIDGE = {
       ],
       doors: [
         {
-          id: 'door_freeze', name: '冷冻门',
+          id: 'door_freeze', name: '冷冻门', side: 'single', hinge: 'left',
           shelves: [
             { id:'dsh_f1', name:'冷冻门格', note:'速冻/冰袋' }
           ]

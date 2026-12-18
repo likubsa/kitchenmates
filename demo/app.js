@@ -90,6 +90,14 @@ function load() {
     delete s.online; delete s.syncQueue; delete s.lastSync;
     /* 旧版本数据补齐新增字段 */
     if (!s.household) s.household = { size: 2, freq: 'w3' };
+    /* 冰箱外观样式与门的左右/门轴（第六轮新增） */
+    if (!s.fridge.style) s.fridge.style = 'double';
+    (s.fridge.compartments || []).forEach(c => {
+      (c.doors || []).forEach(d => {
+        if (!d.side) d.side = 'single';
+        if (!d.hinge) d.hinge = 'left';
+      });
+    });
     if (!s.checkins) {
       s.checkins = {
         fridge:    { lastAt: Date.now() - 3 * DAY,  count: 26 },
@@ -453,54 +461,88 @@ function renderNav() {
 function itemChip(i) {
   const cls = i.expire < 0 ? 'expired' : (i.expire <= 2 ? 'expiring' : '');
   const warn = i.expire < 0 ? '✕' : (i.expire <= 2 ? '!' : '');
+  /* 第七轮：支持食材实物缩略图；同时提供一键删除入口 */
+  const avatar = i.img
+    ? `<span class="chip-f sm has-photo"><img src="${i.img}" alt="${esc(i.name)}"></span>`
+    : `<span class="chip-f sm" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>`;
   return `<div class="fitem ${cls}" draggable="true" data-item="${i.id}" data-act="itemMenu" data-id="${i.id}">
-    <span class="chip-f sm" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>
+    ${avatar}
     <span>${esc(i.name)}</span>
     ${i.qty ? `<span class="qty">${esc(i.qty)}${esc(i.unit||'')}</span>` : ''}
     ${warn ? `<span class="warn">${warn}</span>` : ''}
+    <button class="fitem-del" data-act="quickDelItem" data-id="${i.id}" title="删除${esc(i.name)}" aria-label="删除${esc(i.name)}">${I.x}</button>
   </div>`;
+}
+
+/** 冰箱样式 → 预设的门数量与左右布局（第六轮） */
+function styleDoorPlan(style) {
+  switch (style) {
+    case 'single':      return [{ side: 'single', hinge: 'left',  comp: 'fridge' }];
+    case 'side-by-side':return [{ side: 'left',  hinge: 'left',  comp: 'fridge' },
+                                { side: 'right', hinge: 'right', comp: 'freezer' }];
+    case 'four':        return [{ side: 'left',  hinge: 'left',  comp: 'fridge' },
+                                { side: 'right', hinge: 'right', comp: 'fridge' }];
+    default:            return null; // double / 自定义：沿用已有 doors
+  }
+}
+function styleLabel(k) {
+  const s = (typeof FRIDGE_STYLES !== 'undefined' && FRIDGE_STYLES.find(x => x.k === k));
+  return s ? s.label : '自定义';
+}
+/** 门朝向提示文案：以人为基准 */
+function hingeText(door) {
+  const side = door.side === 'left' ? '左门' : door.side === 'right' ? '右门' : '门';
+  const hinge = door.hinge === 'right' ? '右开' : '左开';
+  return `${side} · ${hinge}`;
 }
 
 function renderFridge() {
   const fridge = state.fridge;
 
   const compsHTML = fridge.compartments.map(c => {
-    /* 柜内层 */
-    const shelves = (c.shelves || []).map(sh => {
+    /* 柜内层：第七轮加层号徽标，强化与真实冰箱分层的对应 */
+    const shelves = (c.shelves || []).map((sh, si) => {
       const items = state.items.filter(i => i.shelf === sh.id);
       const chips = items.length ? items.map(itemChip).join('')
         : `<div class="shelf-empty">${I.grid} 拖动食材到此处 / 点击层添加</div>`;
-      return `<div class="shelf" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
-        <div class="shelf-label"><span class="dot"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}</div>
+      return `<div class="shelf shelf-tier" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
+        <div class="shelf-label"><span class="tier-no">${si + 1}</span><span class="dot"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}</div>
         <div class="shelf-items">${chips}</div>
       </div>`;
     }).join('');
 
-    /* 门储物格：独立成一列，模拟开门视角 */
+    /* 门储物格：独立成一列，模拟开门视角；第六轮加左右/门轴标识 */
     const doors = (c.doors || []).map(d => {
-      const dshelves = (d.shelves || []).map(sh => {
+      const dshelves = (d.shelves || []).map((sh, si) => {
         const items = state.items.filter(i => i.shelf === sh.id);
         const chips = items.length ? items.map(itemChip).join('')
           : `<div class="shelf-empty sm">空</div>`;
         return `<div class="shelf door-shelf" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
-          <div class="shelf-label"><span class="dot door"></span>${esc(sh.name)}
+          <div class="shelf-label"><span class="tier-no sm">${si + 1}</span><span class="dot door"></span>${esc(sh.name)}
             <button class="door-add" data-act="addToShelf" data-id="${sh.id}" title="添加到${esc(sh.name)}">${I.plus}</button>
           </div>
           <div class="shelf-items">${chips}</div>
         </div>`;
       }).join('');
       const dcount = (d.shelves || []).reduce((n, sh) => n + state.items.filter(i => i.shelf === sh.id).length, 0);
-      return `<div class="door-unit">
-        <div class="door-head">${I.door}<span>${esc(d.name)}</span><i>${dcount}件</i></div>
+      const sideCls = d.side === 'left' ? 'dl' : d.side === 'right' ? 'dr' : 'ds';
+      const hingeCls = d.hinge === 'right' ? 'hinge-r' : 'hinge-l';
+      return `<div class="door-unit ${sideCls} ${hingeCls}">
+        <div class="door-head"><span class="hinge-ico">${d.hinge === 'right' ? '↪' : '↩'}</span>${I.door}<span>${esc(d.name)}</span><i>${hingeText(d)} · ${dcount}件</i></div>
         <div class="door-body">${dshelves}</div>
       </div>`;
     }).join('');
 
     const hasDoor = (c.doors || []).length > 0;
     const layerCount = (c.shelves || []).length + (c.doors || []).reduce((n,d)=>n+(d.shelves||[]).length,0);
+    /* 温度整行可点：包成大热区按钮（第 1 项） */
+    const ci = fridge.compartments.indexOf(c);
 
     return `<div class="compartment ${c.type === 'freezer' ? 'freezer' : ''}" data-comp="${c.id}">
-      <div class="comp-head"><span>${esc(c.name)}</span><span class="cnt">${c.temp} · ${layerCount}个储物位</span></div>
+      <button class="comp-head temp-hot" data-act="editTemp" data-ci="${ci}" title="点击设置${esc(c.name)}温度">
+        <span>${esc(c.name)} <span class="temp-edit-ico">${I.edit}</span></span>
+        <span class="cnt">${esc(c.temp)} · ${layerCount}位</span>
+      </button>
       <div class="comp-body">
         <div class="comp-main">${shelves}</div>
         ${hasDoor ? `<div class="comp-door">${doors}</div>` : ''}
@@ -508,15 +550,18 @@ function renderFridge() {
     </div>`;
   }).join('');
 
-  const expiring = state.items.filter(i => i.expire <= 2).length;
+  const expiringItems = state.items.filter(i => i.expire <= 2);
+  const expiring = expiringItems.length;
   const pend = pendingReminders();
 
   return `
     ${pend.length ? renderReminderStrip() : ''}
-    <div class="fridge-shell">
+    <div class="fridge-shell style-${esc(fridge.style || 'double')}">
       <div class="fridge-top">
         <div class="fridge-name">${I.fridge} ${esc(fridge.name)}</div>
-        <div class="fridge-temp">${fridge.compartments.map(c=>c.temp).join(' · ')}</div>
+        <button class="fridge-style-tag" data-act="openManual" title="冰箱样式：${styleLabel(fridge.style)}，点击调整">
+          ${styleLabel(fridge.style)} ${I.right}
+        </button>
       </div>
       ${compsHTML}
       <div class="fridge-actions">
@@ -525,22 +570,48 @@ function renderFridge() {
       </div>
     </div>
 
+    <!-- 第 9 项：临期入口置顶醒目，详情点开弹窗 -->
+    <button class="expiring-entry ${expiring ? 'has' : ''}" data-act="openExpiring">
+      <span class="ee-ico">${I.clock}</span>
+      <span class="ee-text">${expiring ? `临期 / 过期食物 <b>${expiring}</b> 件` : '暂无临期食物'}</span>
+      <span class="ee-go">${expiring ? '查看 →' : '👍'}</span>
+    </button>
+
     <div class="hint-card">
       ${I.hand}
-      <div>拖动食材卡片可换层存放、也可以拖进右侧的门储物格；点击卡片可改数量、换层或删除。过期食材标红，临期标橙。</div>
-    </div>
+      <div>层号 <b>1、2、3…</b> 对应从上到下的真实层板；门上标注左右与开门方向。拖动食材可换层或进门格，点卡片可改数量、换层、拍实拍图或删除。</div>
+    </div>`;
+}
 
-    <div class="sec-head"><span class="sec-title">临期提醒</span><span class="sec-more" data-act="goDiscover">去做菜 →</span></div>
-    ${expiring ? `<div class="list">${state.items.filter(i=>i.expire<=2).map(i=>`
-      <div class="row" data-act="itemMenu" data-id="${i.id}">
-        <span class="chip-f" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>
-        <div class="row-main">
-          <div class="row-name">${esc(i.name)}</div>
-          <div class="row-desc">${i.expire < 0 ? '已过期 ' + Math.abs(i.expire) + ' 天' : '还剩 ' + i.expire + ' 天'} · ${esc(shelfName(i.shelf))}</div>
-        </div>
-        <span class="row-tag ${i.expire < 0 ? 'bad' : 'warn'}">${i.expire < 0 ? '过期' : '临期'}</span>
-      </div>`).join('')}</div>`
-      : `<div class="card" style="padding:16px;text-align:center;color:var(--muted);font-size:12.5px">暂无临期食材 👍</div>`}`;
+/** 第 9 项：临期详情弹窗 */
+function openExpiring() {
+  const list = state.items.filter(i => i.expire <= 2)
+    .sort((a, b) => a.expire - b.expire);
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">临期 / 过期食物</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">共 ${list.length} 件 · 建议优先消耗或清理</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      ${list.length ? `<div class="list">${list.map(i => `
+        <div class="row" data-act="itemMenu" data-id="${i.id}">
+          ${i.img ? `<span class="chip-f has-photo"><img src="${i.img}" alt=""></span>`
+                  : `<span class="chip-f" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>`}
+          <div class="row-main">
+            <div class="row-name">${esc(i.name)}</div>
+            <div class="row-desc">${i.expire < 0 ? '已过期 ' + Math.abs(i.expire) + ' 天' : '还剩 ' + i.expire + ' 天'} · ${esc(shelfName(i.shelf))}</div>
+          </div>
+          <span class="row-tag ${i.expire < 0 ? 'bad' : 'warn'}">${i.expire < 0 ? '过期' : '临期'}</span>
+        </div>`).join('')}</div>`
+      : `<div class="empty" style="padding:30px"><p>暂无临期食材 👍</p></div>`}
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" data-act="goDiscover">用这些菜去做菜 →</button>
+    </div>`);
 }
 
 function shelfName(id) {
@@ -580,10 +651,19 @@ function renderKitchen() {
 
   const onCount = cur.list.filter(x=>x.on).length;
 
+  /* 第 11 项：汇总卡片上移到分类切换下方，一眼看到已有/未有 */
+  const summary = `
+    <div class="kit-summary">
+      <div class="ks-cell"><b>${onCount}</b><span>已有</span></div>
+      <div class="ks-cell muted"><b>${cur.list.length - onCount}</b><span>未有</span></div>
+      <div class="ks-desc">${cur.label} · 共 ${cur.list.length} 项</div>
+    </div>`;
+
   return `
     <div class="segmented">
       ${tabs.map(t => `<button class="${t.k===state.kitTab?'on':''}" data-act="kitTab" data-id="${t.k}">${t.label} ${t.list.filter(x=>x.on).length}</button>`).join('')}
     </div>
+    ${summary}
     <div class="sec-head">
       <span class="sec-title">${cur.label}</span>
       <span class="sec-more" data-act="addKit">＋ 添加</span>
@@ -599,17 +679,6 @@ function renderKitchen() {
     <div class="hint-card" style="margin-top:8px;background:#F3F1FA;border-color:#DCD6EE;color:#5A4B78">
       ${I.image}
       <div>点卡片右下角的相机图标，可把厨具/调料替换成<strong>真实照片</strong>——图片压缩后只存本机，离线也能显示。</div>
-    </div>
-    <div style="height:8px"></div>
-    <div class="sec-head"><span class="sec-title">当前状态</span></div>
-    <div class="card" style="padding:13px 14px">
-      <div class="row" style="padding:0;border:0;box-shadow:none;background:none">
-        <span class="chip-f" style="background:#DD6238">${onCount}</span>
-        <div class="row-main">
-          <div class="row-name">${cur.label} · 共 ${cur.list.length} 项</div>
-          <div class="row-desc">已拥有 ${onCount} 项，未拥有 ${cur.list.length - onCount} 项</div>
-        </div>
-      </div>
     </div>`;
 }
 
@@ -637,6 +706,14 @@ function renderReminderStrip() {
 function renderReminderRow(r) {
   const cls = r.status === 'overdue' ? 'overdue' : r.status === 'soon' ? 'soon' : 'ok';
   const pill = r.overdue ? '已逾期' : r.daysLeft === 0 ? '今天' : r.daysLeft === 1 ? '明天' : r.daysLeft + ' 天后';
+  /* 第 5 项：仅「到期/逾期」才出现操作按钮；未到期只显示下次时间，确认后按钮自动消失 */
+  const actions = r.due
+    ? `<div class="rr-actions">
+        <button class="rr-btn primary" data-act="quickConfirm" data-kind="${r.kind}">确认无更新</button>
+        <button class="rr-btn" data-act="openCheckin" data-kind="${r.kind}">去盘点</button>
+      </div>`
+    : `<div class="rr-actions done">${I.check} 已更新</div>`;
+
   return `<div class="remind-row">
     <div class="rr-icon ${cls}">${esc(r.icon)}</div>
     <div class="rr-main">
@@ -646,10 +723,7 @@ function renderReminderRow(r) {
       <div class="rr-desc">上次更新 ${fmtDate(r.lastAt)}（${fmtRel(r.lastAt)}） · 每 ${r.cycleDays} 天盘点一次</div>
       <div class="rr-next">下次提醒 ${fmtDate(r.nextAt)} · ${daysText(r.daysLeft)}</div>
     </div>
-    <div class="rr-actions">
-      <button class="rr-btn primary" data-act="quickConfirm" data-kind="${r.kind}">确认无更新</button>
-      <button class="rr-btn" data-act="openCheckin" data-kind="${r.kind}">去盘点</button>
-    </div>
+    ${actions}
   </div>`;
 }
 
@@ -918,12 +992,18 @@ function render() {
 let toastTimer;
 function toast(msg) {
   const w = $('#toasts');
+  /* 第 2/8 项：先清空旧提示与旧定时器，保证同屏只有一条、且一定会消失 */
+  clearTimeout(toastTimer);
+  if (w) w.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
-  w.appendChild(el);
-  clearTimeout(toastTimer);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.3s'; setTimeout(()=>el.remove(), 300); }, 2100);
+  if (w) w.appendChild(el);
+  toastTimer = setTimeout(() => {
+    if (!el.isConnected) return;
+    el.style.opacity = '0'; el.style.transition = '.3s';
+    setTimeout(() => el.remove(), 300);
+  }, 2100);
 }
 
 /* ============================================================
@@ -974,13 +1054,21 @@ function openItemMenu(id) {
     </div>
     <div class="sheet-body">
       <div class="card" style="padding:13px;display:flex;gap:12px;align-items:center">
-        <span class="chip-f lg" style="background:${c.color}">${esc(it.char)}</span>
+        ${it.img
+          ? `<span class="chip-f lg has-photo"><img src="${it.img}" alt="${esc(it.name)}"></span>`
+          : `<span class="chip-f lg" style="background:${c.color}">${esc(it.char)}</span>`}
         <div style="flex:1">
           <div style="font-size:14px;font-weight:600">${esc(it.name)}</div>
           <div style="font-size:11.5px;color:var(--muted);margin-top:3px">
             ${c.name} · ${esc(shelfName(it.shelf))} · ${it.expire<0?'已过期':('保质 '+it.expire+' 天')}
           </div>
         </div>
+      </div>
+      <!-- 第 7 项：食材实物缩略图，便于对应真实冰箱内的东西 -->
+      <div class="field-row" style="margin-top:12px">
+        <button class="btn ghost sm" data-act="itemPhoto" data-id="${it.id}" data-src="camera">${I.camera} 拍实物</button>
+        <button class="btn ghost sm" data-act="itemPhoto" data-id="${it.id}" data-src="album">${I.image} 相册</button>
+        ${it.img ? `<button class="btn ghost sm" data-act="itemPhotoRemove" data-id="${it.id}">${I.trash} 移除</button>` : ''}
       </div>
 
       <div class="field" style="margin-top:16px">
@@ -1027,10 +1115,15 @@ function openAddItem(shelfId) {
       <div class="field">
         <label>常用食材</label>
         <div class="grid-items" id="foodGrid" style="grid-template-columns:repeat(4,1fr)">
-          ${cand.map(f => `<div class="gitem" data-act="pickFood" data-name="${esc(f.name)}" data-char="${esc(f.char)}" data-cat="${f.cat}">
-            <span class="chip-f sm" style="background:${CAT[f.cat].color}">${esc(f.char)}</span>
-            <div class="gn" style="font-size:11px">${esc(f.name)}</div>
-          </div>`).join('')}
+          ${cand.map(f => {
+            /* 第 3 项：同格同名只累加数量，这里标出已有数量，避免误以为加出了重复图标 */
+            const exist = state.items.find(x => x.name === f.name && x.shelf === shelfId);
+            return `<div class="gitem ${exist ? 'in-stock' : ''}" data-act="pickFood" data-name="${esc(f.name)}" data-char="${esc(f.char)}" data-cat="${f.cat}">
+              <span class="chip-f sm" style="background:${CAT[f.cat].color}">${esc(f.char)}</span>
+              <div class="gn" style="font-size:11px">${esc(f.name)}</div>
+              ${exist ? `<span class="in-stock-badge">已有 ×${exist.qty || 1} · 再加</span>` : ''}
+            </div>`;
+          }).join('')}
         </div>
       </div>
       <div class="field">
@@ -1171,6 +1264,57 @@ function openDetectResult() {
 }
 
 /* ---------- 手动建模 ---------- */
+/** 第 1 项：温度编辑弹窗（整行可点的大热区由此进入） */
+function openTempEdit(ci) {
+  const c = state.fridge.compartments[ci];
+  if (!c) return;
+  const presets = c.type === 'freezer'
+    ? ['-18°C', '-20°C ~ -16°C', '-22°C', '速冻 -24°C']
+    : ['2~6°C', '0~4°C', '4~8°C', '保鲜 0~2°C'];
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">${esc(c.name)} · 温度设置</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">可单选预设，或自定义输入</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="temp-presets">
+        ${presets.map(p => `<button class="temp-preset ${c.temp === p ? 'on' : ''}" data-act="pickTemp" data-ci="${ci}" data-v="${esc(p)}">${esc(p)}</button>`).join('')}
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label>自定义温度文案</label>
+        <input class="input" id="tempCustom" value="${esc(c.temp)}" placeholder="如 3~5°C">
+      </div>
+      <div class="hint-card" style="margin-top:12px">
+        ${I.clock}
+        <div>温度仅用于记录与提醒参考，不影响推荐算法。修改后会同步显示在冰箱分区标题上。</div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" data-act="saveTemp" data-ci="${ci}">保存温度</button>
+    </div>`);
+}
+
+/**
+ * 就地刷新建模弹窗：保留滚动位置与未提交的冰箱名输入（第 2 项根因修复）。
+ * 旧的 openManualModel() 每次增删门都整体重建 DOM，滚动跳回顶部、输入丢失，
+ * 用户误以为操作没生效而反复点击，导致门/门格数量虚增。
+ */
+function refreshManualModel() {
+  const body = $('#overlay .sheet-body');
+  const scrollTop = body ? body.scrollTop : 0;
+  const nameInput = $('#fridgeName');
+  const draftName = nameInput ? nameInput.value : null;
+  openManualModel();
+  const body2 = $('#overlay .sheet-body');
+  if (body2) { body2.scrollTop = scrollTop; requestAnimationFrame(() => { body2.scrollTop = scrollTop; }); }
+  const nameInput2 = $('#fridgeName');
+  if (nameInput2 && draftName !== null) nameInput2.value = draftName;
+}
+
 function openManualModel() {
   const f = state.fridge;
   openSheet(`
@@ -1186,6 +1330,19 @@ function openManualModel() {
       <div class="field">
         <label>冰箱名称</label>
         <input class="input" id="fridgeName" value="${esc(f.name)}">
+      </div>
+      <!-- 第 6 项：冰箱样式（单开/对开/双开/四门），以人为基准 -->
+      <div class="field">
+        <label>冰箱样式（开门方式）</label>
+        <div class="style-picker">
+          ${(typeof FRIDGE_STYLES !== 'undefined' ? FRIDGE_STYLES : []).map(s => `
+            <button class="style-opt ${(f.style || 'double') === s.k ? 'on' : ''}" data-act="setFridgeStyle" data-v="${s.k}">
+              <span class="so-ico so-${s.k}"></span>
+              <b>${s.label}</b>
+              <i>${s.doors}</i>
+            </button>`).join('')}
+        </div>
+        <div class="field-hint">以你面对冰箱为准：左/右门与门轴方向会同步到展示区。切换样式会重建门格（柜内层与食材保留）。</div>
       </div>
       <div class="sec-head"><span class="sec-title">分区与分层</span>
         <span class="sec-more" data-act="addComp">＋ 新增分区</span></div>
@@ -1220,7 +1377,18 @@ function openManualModel() {
                 <div class="de-door">
                   <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
                     <input class="input" style="padding:5px 8px;font-size:12px;font-weight:600" value="${esc(d.name)}" data-act="renameDoor" data-ci="${ci}" data-di="${di}" data-field="name">
-                    <button class="sheet-close" data-act="delDoor" data-ci="${ci}" data-di="${di}">${I.x}</button>
+                    <button class="sheet-close" data-act="delDoor" data-ci="${ci}" data-di="${di}" title="删除此门">${I.trash}</button>
+                  </div>
+                  <!-- 第 6 项：以人为基准设置左右门与开门方向 -->
+                  <div class="door-orient">
+                    <div class="seg-mini">
+                      ${(typeof DOOR_SIDES !== 'undefined' ? DOOR_SIDES : []).map(s => `
+                        <button class="${(d.side || 'single') === s.k ? 'on' : ''}" data-act="setDoorSide" data-ci="${ci}" data-di="${di}" data-v="${s.k}">${s.label}</button>`).join('')}
+                    </div>
+                    <div class="seg-mini">
+                      ${(typeof HINGE_DIRS !== 'undefined' ? HINGE_DIRS : []).map(h => `
+                        <button class="${(d.hinge || 'left') === h.k ? 'on' : ''}" data-act="setDoorHinge" data-ci="${ci}" data-di="${di}" data-v="${h.k}">${h.label}</button>`).join('')}
+                    </div>
                   </div>
                   ${(d.shelves||[]).map((sh, si) => `
                     <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;padding-left:8px">
@@ -1721,7 +1889,14 @@ function bindEvents() {
       }
       case 'delItem': {
         const it = state.items.find(x => x.id === t.dataset.id);
-        if (it) { track('del', `删除「${it.name}」`); state.items = state.items.filter(x => x.id !== it.id); closeSheet(); render(); toast('已删除'); }
+        if (it) { track('del', `删除「${it.name}」`); state.items = state.items.filter(x => x.id !== it.id); closeSheet(); render(); toast(`已删除「${it.name}」`); }
+        break;
+      }
+      /* 第 4 项：卡片上一键删除，无需进二级菜单 */
+      case 'quickDelItem': {
+        e.stopPropagation();
+        const it = state.items.find(x => x.id === t.dataset.id);
+        if (it) { track('del', `删除「${it.name}」`); state.items = state.items.filter(x => x.id !== it.id); render(); toast(`已删除「${it.name}」`); }
         break;
       }
       case 'moveItem': {
@@ -1749,40 +1924,62 @@ function bindEvents() {
         break;
       }
 
+      /* 第 1 项：温度设置 */
+      case 'editTemp': openTempEdit(Number(t.dataset.ci)); break;
+      case 'pickTemp': {
+        const ci = Number(t.dataset.ci);
+        state.fridge.compartments[ci].temp = t.dataset.v;
+        openTempEdit(ci); toast(`已选 ${t.dataset.v}，点保存生效`); break;
+      }
+      case 'saveTemp': {
+        const ci = Number(t.dataset.ci);
+        const v = ($('#tempCustom') && $('#tempCustom').value.trim()) || state.fridge.compartments[ci].temp;
+        state.fridge.compartments[ci].temp = v;
+        save(); closeSheet(); render(); toast(`温度已设为 ${v}`); break;
+      }
+
       /* 建模 */
       case 'addComp': {
         state.fridge.compartments.push({
           id: uid('comp_'), name: '新分区', type: 'fridge', temp: '2~6°C',
           shelves: [{ id: uid('sh_'), name: '第一层', note: '' }]
         });
-        openManualModel(); break;
+        refreshManualModel(); toast('已新增分区'); break;
       }
       case 'delComp': {
         state.fridge.compartments.splice(Number(t.dataset.ci), 1);
-        openManualModel(); break;
+        refreshManualModel(); toast('已删除分区'); break;
       }
       case 'addShelf': {
         const ci = Number(t.dataset.ci);
-        state.fridge.compartments[ci].shelves.push({ id: uid('sh_'), name: `第${state.fridge.compartments[ci].shelves.length+1}层`, note: '' });
-        openManualModel(); break;
+        const shName = `第${state.fridge.compartments[ci].shelves.length + 1}层`;
+        state.fridge.compartments[ci].shelves.push({ id: uid('sh_'), name: shName, note: '' });
+        refreshManualModel(); toast(`已增加：${shName}`); break;
       }
       case 'delShelf': {
         const ci = Number(t.dataset.ci), si = Number(t.dataset.si);
         const sh = state.fridge.compartments[ci].shelves[si];
         state.items = state.items.filter(i => i.shelf !== sh.id);
         state.fridge.compartments[ci].shelves.splice(si, 1);
-        openManualModel(); break;
+        refreshManualModel(); toast(`已删除：${sh.name}`); break;
       }
       case 'addDoor': {
         const ci = Number(t.dataset.ci);
         const c = state.fridge.compartments[ci];
         if (!c.doors) c.doors = [];
+        /* 第二项：按已有数量生成不重复的名称，并按样式推断左右 */
+        const n = c.doors.length + 1;
+        const base = c.type === 'freezer' ? '冷冻门' : '冷藏门';
+        const plan = styleDoorPlan(state.fridge.style);
+        const planned = plan && plan[n - 1];
+        const name = n === 1 ? base : `${base}${n}`;
         c.doors.push({
-          id: uid('door_'),
-          name: c.type === 'freezer' ? '冷冻门' : '冷藏门',
+          id: uid('door_'), name,
+          side: planned ? planned.side : 'single',
+          hinge: planned ? planned.hinge : 'left',
           shelves: [{ id: uid('dsh_'), name: '上门格', note: '' }]
         });
-        openManualModel(); break;
+        refreshManualModel(); toast(`已增加：${name}`); break;
       }
       case 'delDoor': {
         const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
@@ -1792,13 +1989,14 @@ function bindEvents() {
         const ids = (d.shelves || []).map(sh => sh.id);
         state.items = state.items.filter(i => !ids.includes(i.shelf));
         c.doors.splice(di, 1);
-        openManualModel(); break;
+        refreshManualModel(); toast(`已删除：${d.name}`); break;
       }
       case 'addDoorShelf': {
         const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
         const d = state.fridge.compartments[ci].doors[di];
-        d.shelves.push({ id: uid('dsh_'), name: `第${d.shelves.length+1}格`, note: '' });
-        openManualModel(); break;
+        const shName = `第${d.shelves.length + 1}格`;
+        d.shelves.push({ id: uid('dsh_'), name: shName, note: '' });
+        refreshManualModel(); toast(`已增加：${shName}`); break;
       }
       case 'delDoorShelf': {
         const ci = Number(t.dataset.ci), di = Number(t.dataset.di), si = Number(t.dataset.si);
@@ -1806,7 +2004,49 @@ function bindEvents() {
         const sh = d.shelves[si];
         state.items = state.items.filter(i => i.shelf !== sh.id);
         d.shelves.splice(si, 1);
-        openManualModel(); break;
+        refreshManualModel(); toast(`已删除：${sh.name}`); break;
+      }
+      /* 第 6 项：切换冰箱样式，按预设重建门（保留柜内层与其食材） */
+      case 'setFridgeStyle': {
+        state.fridge.style = t.dataset.v;
+        const plan = styleDoorPlan(t.dataset.v);
+        if (plan) {
+          /* 门储物格内食材一并清除（结构变化），柜内层不动 */
+          state.fridge.compartments.forEach(c => {
+            (c.doors || []).forEach(d => (d.shelves || []).forEach(sh => {
+              state.items = state.items.filter(i => i.shelf !== sh.id);
+            }));
+          });
+          const allDoors = [];
+          plan.forEach((p, i) => {
+            allDoors.push({
+              id: uid('door_'),
+              name: p.side === 'left' ? '左门' : p.side === 'right' ? '右门' : (i === 0 ? '主门' : `门${i + 1}`),
+              side: p.side, hinge: p.hinge,
+              shelves: [
+                { id: uid('dsh_'), name: '上门格', note: '' },
+                { id: uid('dsh_'), name: '下门格', note: '' }
+              ]
+            });
+          });
+          /* 单开门/对开门/四门都归到第一个分区承载展示 */
+          state.fridge.compartments[0].doors = allDoors;
+          state.fridge.compartments.slice(1).forEach(c => { c.doors = []; });
+        }
+        refreshManualModel(); toast(`已切换：${styleLabel(t.dataset.v)}`); break;
+      }
+      /* 门的左右/门轴方向调整 */
+      case 'setDoorSide': {
+        const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
+        const d = state.fridge.compartments[ci].doors[di];
+        d.side = t.dataset.v;
+        refreshManualModel(); toast(`已设为${DOOR_SIDES.find(x => x.k === d.side).label}`); break;
+      }
+      case 'setDoorHinge': {
+        const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
+        const d = state.fridge.compartments[ci].doors[di];
+        d.hinge = t.dataset.v;
+        refreshManualModel(); toast(`已设为${HINGE_DIRS.find(x => x.k === d.hinge).label}`); break;
       }
       case 'saveFridge': {
         const nm = $('#fridgeName').value.trim();
@@ -1989,6 +2229,39 @@ function bindEvents() {
         }
         break;
       }
+
+      /* 第 7 项：食材实物图片（复用厨具的压缩/存储机制） */
+      case 'itemPhoto': {
+        const id = t.dataset.id;
+        const fromCamera = t.dataset.src === 'camera';
+        const it = state.items.find(i => i.id === id);
+        if (!it) break;
+        pickImageFile(async file => {
+          try {
+            const thumb = await readImageAsThumb(file, 320);
+            it.img = thumb; it.imgAt = Date.now();
+            track('edit', `更新「${it.name}」的实物图片`);
+            save();
+            openItemMenu(id); render();
+            toast(`已为「${it.name}」添加实物图`);
+          } catch (e) {
+            toast('图片读取失败，请换一张试试');
+          }
+        }, fromCamera);
+        break;
+      }
+      case 'itemPhotoRemove': {
+        const id = t.dataset.id;
+        const it = state.items.find(i => i.id === id);
+        if (it) {
+          delete it.img; delete it.imgAt;
+          save(); openItemMenu(id); render();
+          toast('已移除实物图，恢复默认图标');
+        }
+        break;
+      }
+      /* 第 9 项：临期详情弹窗 */
+      case 'openExpiring': openExpiring(); break;
 
       /* ---------- 周期盘点提醒 ---------- */
       case 'openCheckin': {
