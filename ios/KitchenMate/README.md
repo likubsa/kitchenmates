@@ -125,6 +125,10 @@ xcodebuild -project ios/KitchenMate/KitchenMate.xcodeproj \
 | `demo-test` | ubuntu | `verify_all` 内部拉起静态服务，Chrome 跑 Demo 37 项 + PWA 18 项断言 |
 | `core-tests` | macOS | `swift test`（34 例） |
 | `ios-build` | macOS | `xcodebuild` 模拟器构建（模拟器用 `generic/platform=iOS Simulator`，不绑定机型名） |
+| `unsigned-ipa` | macOS | `-sdk iphoneos` 真机构建 → 未签名 IPA，供无 Mac 用户下载后 SideStore 自签安装 |
+
+无 Mac 如何在 iPhone 上跑原生 App：用 `unsigned-ipa` Job 的产物 + SideStore 自签，
+完整步骤见 `docs/验证指南.md` §4.5（编译在 CI，签名在手机，全程不需要自己的 Mac）。
 
 ### Fastlane（`fastlane/Fastfile`）
 

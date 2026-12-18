@@ -60,7 +60,7 @@ jobs:
 
       # 统一验证驱动器会自己拉起静态服务器并等待端口就绪，
       # 避免「后台起服务 + 立刻跑测试」的端口就绪竞态。
-      # 同时跑 Demo 35 项交互断言与 PWA 18 项安装/离线断言。
+      # 同时跑 Demo 37 项交互断言与 PWA 18 项安装/离线断言。
       - name: 运行 Demo 与 PWA 回归
         run: python3 tools/verify_all.py
 
@@ -132,3 +132,58 @@ jobs:
           name: KitchenMate-simulator-app
           path: ${{ runner.temp }}/DerivedData/Build/Products/Debug-iphonesimulator/KitchenMate.app
           retention-days: 7
+
+  # ---------------------------------------------------------------------
+  # 5. 未签名真机 IPA：无 Mac 用户下载后，用 SideStore / Sideloadly
+  #    以自签 Apple ID 重签安装，绕开 $99 年费。
+  #    注意：unsigned IPA 不能直接安装，必须经签名工具重签。
+  # ---------------------------------------------------------------------
+  unsigned-ipa:
+    name: 生成未签名真机 IPA（供 SideStore 自签）
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 重新生成 Xcode 工程（保证与源码一致）
+        run: python3 ios/KitchenMate/tools/generate_xcodeproj.py
+
+      - name: 构建真机架构 App（关闭签名）
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/KitchenMate/KitchenMate.xcodeproj \
+            -scheme KitchenMate \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData-ipa" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: 打包为未签名 IPA
+        run: |
+          APP="$RUNNER_TEMP/DerivedData-ipa/Build/Products/Release-iphoneos/KitchenMate.app"
+          if [ ! -d "$APP" ]; then
+            echo "❌ 未找到真机 App 产物：$APP"
+            exit 1
+          fi
+          STAGE="$RUNNER_TEMP/ipa-stage"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/KitchenMate.app"
+          # 去掉签名残留，交付纯净 unsigned bundle，由签名工具用自己的证书重签
+          rm -rf "$STAGE/Payload/KitchenMate.app/_CodeSignature" || true
+          rm -f  "$STAGE/Payload/KitchenMate.app/embedded.mobileprovision" || true
+          cd "$STAGE"
+          zip -qry "$RUNNER_TEMP/KitchenMate-unsigned.ipa" Payload
+          echo "✅ IPA 已生成："
+          ls -lh "$RUNNER_TEMP/KitchenMate-unsigned.ipa"
+
+      - name: 上传未签名 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: KitchenMate-unsigned-IPA
+          path: ${{ runner.temp }}/KitchenMate-unsigned.ipa
+          retention-days: 30
