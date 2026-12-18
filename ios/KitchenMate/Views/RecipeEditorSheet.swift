@@ -157,8 +157,10 @@ struct RecipeEditorSheet: View {
                         Button("添加", action: addCustomTool)
                             .disabled(toolInput.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                } footer: {
+
                     Text("自定义厨具会同步写入「厨房」清单；之后再建菜谱即可直接搜到。删除厨房厨具不影响已保存菜谱，只是推荐时会提示缺少。")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.muted)
                 }
 
                 Section("制作步骤") {
