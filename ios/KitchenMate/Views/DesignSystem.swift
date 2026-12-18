@@ -1,0 +1,265 @@
+import SwiftUI
+
+// MARK: - 设计令牌
+
+enum Theme {
+    static let accent = Color(hex: "DD6238")
+    static let accentDark = Color(hex: "B94E29")
+    static let accentSoft = Color(hex: "FCEDE6")
+    static let cold = Color(hex: "3D7EA6")
+    static let coldSoft = Color(hex: "E8F1F7")
+    static let ink = Color(hex: "1F1B16")
+    static let ink2 = Color(hex: "57504A")
+    static let muted = Color(hex: "948B81")
+    static let line = Color(hex: "E4DED3")
+    static let bg = Color(hex: "F4F1EB")
+    static let surface = Color.white
+    static let success = Color(hex: "5B8C5A")
+    static let warning = Color(hex: "D2913A")
+    static let danger = Color(hex: "C0574C")
+
+    // 派生色
+    static let bgSecondary = Color(hex: "EAE5DC")
+    static let inkSecondary = Color(hex: "57504A")
+    static let successSoft = Color(hex: "E6F1E6")
+    static let dangerSoft = Color(hex: "FBE8E5")
+    static let warningSoft = Color(hex: "FCF0DF")
+
+    /// 轻投影
+    static let shadowSoft = Color.black.opacity(0.05)
+
+    /// 按名称稳定映射一个徽标色（用于无分类信息的条目）
+    static func chipColor(for name: String) -> Color {
+        let palette = ["5B8C5A", "C0574C", "3E8E9C", "D9A33F", "C9713F", "A8894E", "8A6BA8", "7C8A93"]
+        let hash = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % palette.count }
+        return Color(hex: palette[hash])
+    }
+}
+
+// MARK: - 按钮样式
+
+/// 主操作按钮
+struct PrimaryButtonStyle: ButtonStyle {
+    var tint: Color = Theme.accent
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 18)
+            .background(tint)
+            .clipShape(Capsule())
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+/// 次级操作按钮
+struct SecondaryButtonStyle: ButtonStyle {
+    var tint: Color = Theme.ink
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(tint)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 18)
+            .background(Theme.surface)
+            .overlay(
+                Capsule().stroke(Theme.line, lineWidth: 1)
+            )
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+extension Color {
+    init(hex: String) {
+        let scanner = Scanner(string: hex)
+        var value: UInt64 = 0
+        scanner.scanHexInt64(&value)
+        let r = Double((value >> 16) & 0xFF) / 255
+        let g = Double((value >> 8) & 0xFF) / 255
+        let b = Double(value & 0xFF) / 255
+        self.init(.sRGB, red: r, green: g, blue: b, opacity: 1)
+    }
+}
+
+// MARK: - 食材单字徽标
+
+/// 食材卡片上的中文首字徽标，用分类色区分。
+/// 真机可替换为用户拍摄的照片缩略图。
+struct FoodBadge: View {
+    let text: String
+    let color: Color
+    var size: CGFloat = 30
+
+    var body: some View {
+        Text(text.prefix(1))
+            .font(.system(size: size * 0.45, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(
+                RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                    .fill(color)
+            )
+            .accessibilityLabel(text)
+    }
+}
+
+// MARK: - 匹配度徽标
+
+struct MatchBadge: View {
+    let percentage: Int
+    let isReady: Bool
+
+    private var color: Color {
+        if isReady { return Theme.success }
+        if percentage >= 65 { return Theme.warning }
+        return Theme.muted
+    }
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text("\(percentage)")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(color)
+                Text("%")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(color.opacity(0.7))
+            }
+            Text(isReady ? "可做" : "匹配度")
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("匹配度 \(percentage)%\(isReady ? "，现在就能做" : "")")
+    }
+}
+
+// MARK: - 匹配进度条
+
+struct MatchBar: View {
+    let percentage: Int
+    let isReady: Bool
+
+    private var color: Color {
+        if isReady { return Theme.success }
+        if percentage >= 65 { return Theme.warning }
+        return Color(hex: "7C8A93")
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.line.opacity(0.6))
+                Capsule()
+                    .fill(color)
+                    .frame(width: geo.size.width * CGFloat(percentage) / 100)
+            }
+        }
+        .frame(height: 4)
+        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: percentage)
+    }
+}
+
+// MARK: - 通用卡片容器
+
+struct CardModifier: ViewModifier {
+    var padding: CGFloat = 14
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Theme.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color(hex: "EFEAE1"), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.03), radius: 3, x: 0, y: 1)
+    }
+}
+
+extension View {
+    func card(padding: CGFloat = 14) -> some View {
+        modifier(CardModifier(padding: padding))
+    }
+}
+
+// MARK: - 提示条
+
+struct HintBanner: View {
+    let icon: String
+    let text: String
+    var tint: Color = Theme.cold
+    var background: Color = Theme.coldSoft
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(tint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(background)
+        )
+    }
+}
+
+// MARK: - 分类分段控件
+
+struct SegmentBar<Item: Hashable & Identifiable>: View {
+    let items: [Item]
+    let title: (Item) -> String
+    let badge: ((Item) -> Int?)?
+    @Binding var selection: Item
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items) { item in
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        selection = item
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(title(item))
+                        if let badge, let count = badge(item), count > 0 {
+                            Text("\(count)")
+                                .font(.system(size: 11, weight: .semibold))
+                                .opacity(0.65)
+                        }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selection == item ? Theme.ink : Theme.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(selection == item ? Theme.surface : .clear)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(Color(hex: "EAE5DC"))
+        )
+    }
+}

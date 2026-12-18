@@ -1,0 +1,24 @@
+# 依赖与构建产物
+node_modules/
+.build/
+DerivedData/
+build/
+*.xcuserdatad
+xcuserdata/
+
+# Fastlane / 签名产物（绝不入库）
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/test_output/
+fastlane/match/
+ios/KitchenMate/build/
+
+# macOS
+.DS_Store
+
+# 环境密钥（Supabase 等）
+.env
+.env.local
+
+# WorkBuddy 本地数据（记忆、日志、缓存），不入代码仓库
+.workbuddy/

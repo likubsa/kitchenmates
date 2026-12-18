@@ -1,0 +1,16 @@
+{
+  "name": "kitchenmate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "厨伴 KitchenMate — iOS 厨房助手（交互 Demo + iOS 工程 + 技术方案）",
+  "type": "module",
+  "scripts": {
+    "demo:verify": "node demo/tests/verify.mjs",
+    "demo:serve": "python -m http.server 8123",
+    "verify": "python tools/verify_all.py",
+    "verify:fast": "python tools/verify_all.py --fast"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.1"
+  }
+}

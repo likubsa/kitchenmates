@@ -1,0 +1,82 @@
+# Fastlane —— iOS 归档与上架流水线
+#
+# 用法：
+#   gem install fastlane
+#   bundle install
+#
+#   fastlane ios ci_build   # 无签名构建（冒烟）
+#   fastlane ios beta       # 上传 TestFlight
+#   fastlane ios release    # 上传并提交审核
+#
+# 证书管理用 match（证书与描述文件加密后存入 Git 仓库，CI 用同一份密钥解密）：
+#   fastlane match init
+#   fastlane match appstore
+#
+# 密钥（Matchfile / CI Secrets）绝不要明文写进仓库。
+
+default_platform(:ios)
+
+platform :ios do
+  desc "无签名构建（CI 冒烟用，不需要证书）"
+  lane :ci_build do
+    build_app(
+      scheme: "KitchenMate",
+      configuration: "Release",
+      destination: "generic/platform=iOS Simulator",
+      output_directory: "build/ci",
+      skip_codesigning: true,
+      skip_archive: true
+    )
+  end
+
+  desc "归档 Release 包（需要 match 证书）"
+  lane :archive do
+    match(type: "appstore", readonly: true)
+    build_app(
+      scheme: "KitchenMate",
+      configuration: "Release",
+      output_directory: "build/archive",
+      output_name: "KitchenMate.ipa",
+      export_method: "app-store",
+      match(type: "appstore")
+    )
+  end
+
+  desc "上传到 TestFlight（不提交审核）"
+  lane :beta do
+    match(type: "appstore", readonly: true)
+    build_app(
+      scheme: "KitchenMate",
+      configuration: "Release",
+      output_directory: "build/archive",
+      export_method: "app-store",
+      match(type: "appstore")
+    )
+    upload_to_app_store(
+      skip_screenshots: true,
+      skip_metadata: true,
+      submit_for_review: false,
+      automatic_release: false
+    )
+  end
+
+  desc "上传并提交审核（发布前请确认 git 工作区干净）"
+  lane :release do
+    ensure_git_status_clean
+
+    match(type: "appstore", readonly: true)
+    build_app(
+      scheme: "KitchenMate",
+      configuration: "Release",
+      output_directory: "build/archive",
+      export_method: "app-store",
+      match(type: "appstore")
+    )
+    upload_to_app_store(
+      force: true,
+      submit_for_review: true,
+      automatic_release: false,
+      description: "厨伴 KitchenMate 版本更新"
+    )
+  end
+end

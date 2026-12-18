@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  隐私清单（Privacy Manifest）。
+	  自 2024 年春季起，App Store Connect 要求提交使用了「需要声明理由的 API」
+	  （Required Reason API）的应用必须附带 PrivacyInfo.xcprivacy，否则上架会被拒。
+
+	  本工程声明的 API 与理由：
+	  1. NSUserDefaults —— 理由 CA92.1：仅在应用自身容器内读写访问频率等偏好设置，
+	     数据不离开设备、不用于跟踪用户。
+	  2. 文件时间戳 API —— 理由 C617.1：用于读取用户主动拍摄并保存的厨具/食材照片的
+	     文件属性，用于在照片库中识别重复项并展示拍摄时间。
+
+	  说明：
+	  - 本应用不接入任何广告与追踪 SDK，NSPrivacyTracking 置为 false。
+	  - 不收集可关联到用户身份的数据，NSPrivacyCollectedDataTypes 为空。
+	-->
+	<key>NSPrivacyTracking</key>
+	<false/>
+
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

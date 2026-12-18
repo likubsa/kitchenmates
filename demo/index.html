@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>厨伴 · KitchenMate — iOS 厨房 App 交互 Demo</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="stage">
+
+  <!-- ===== 左侧：评审指引面板 ===== -->
+  <aside class="guide">
+    <div class="guide-brand">
+      <div class="guide-logo">厨伴</div>
+      <div>
+        <h1>厨伴 KitchenMate</h1>
+        <p>iOS 厨房助手 · 交互原型 v0.1</p>
+      </div>
+    </div>
+
+    <div class="guide-sec">
+      <h2>需求 → 入口对照</h2>
+      <ul class="guide-list">
+        <li><span class="gn">1</span><div><b>拍照识别建模 / 手动创建冰箱</b><br><i>冰箱页右上「建模」按钮 → 拍照识别或手动分层</i></div></li>
+        <li><span class="gn">2</span><div><b>物品按现实分层复现</b><br><i>冰箱页直接拖拽物品换层，或点物品 → 移到其他层</i></div></li>
+        <li><span class="gn">3</span><div><b>厨具 / 调味品 / 常备食材</b><br><i>底部「厨房」页，三类分栏管理</i></div></li>
+        <li><span class="gn">4</span><div><b>联网 / 离线双模</b><br><i>「我的」页开关切换，观察推荐引擎与同步队列变化</i></div></li>
+        <li><span class="gn">5</span><div><b>冷藏室门储物格</b><br><i>冰箱右侧竖排门格，可拖食材进去；建模页可增删门与门格</i></div></li>
+        <li><span class="gn">6</span><div><b>厨具真实图片</b><br><i>厨房页卡片左下角相机按钮，拍照或从相册替换默认图标</i></div></li>
+        <li><span class="gn">7</span><div><b>周期盘点提醒</b><br><i>按人数 × 做饭频率推算周期，到期提醒并支持一键「确认无更新」</i></div></li>
+      </ul>
+    </div>
+
+    <div class="guide-sec">
+      <h2>推荐引擎说明</h2>
+      <p class="guide-p">本地规则引擎实时计算「冰箱 ∪ 常备食材 ∪ 调味品 ∪ 厨具」与菜谱的匹配度，输出可做/差几样；联网时叠加云端精选菜谱与 LLM 排序。</p>
+    </div>
+
+    <div class="guide-sec">
+      <h2>试试这些操作</h2>
+      <ul class="guide-tips">
+        <li>冰箱页 <b>＋</b> 添加物品后回「发现」页，看推荐结果实时变化</li>
+        <li>「发现」页把 <b>鸡蛋</b> 从冰箱移除 → 对应菜谱立刻变为「还差 1 样」</li>
+        <li>「我的」页切 <b>离线</b> → 云端菜谱折叠、待同步队列累积</li>
+        <li>「发现」页 <b>＋我的菜谱</b> 自定义成品与制作方式</li>
+        <li>把 <b>西红柿</b> 从下层拖到右侧<b>中门格</b> → 门格也能存东西</li>
+        <li>「我的」页 <b>调整</b> 家庭人数与做饭频率 → 盘点周期实时重算</li>
+        <li>点任一类的 <b>确认无更新</b> → 3 秒完成，无需走清单</li>
+      </ul>
+    </div>
+
+    <button class="btn-ghost" id="resetDemo">重置演示数据</button>
+  </aside>
+
+  <!-- ===== 右侧：iPhone 设备外壳 ===== -->
+  <div class="device-wrap">
+    <div class="device">
+      <div class="notch"></div>
+      <div class="screen" id="app">
+
+        <!-- 状态栏 -->
+        <div class="status-bar">
+          <span class="sb-time" id="sbTime">9:41</span>
+          <span class="sb-right">
+            <span id="sbNet">WiFi</span>
+            <span class="sb-battery"></span>
+          </span>
+        </div>
+
+        <!-- 顶部导航（动态） -->
+        <header class="nav" id="nav"></header>
+
+        <!-- 主内容（动态） -->
+        <main class="content" id="content"></main>
+
+        <!-- 底部 Tab（动态显示/隐藏） -->
+        <nav class="tabbar" id="tabbar"></nav>
+
+        <!-- 覆盖层：弹窗 / 全屏流程 -->
+        <div class="overlay" id="overlay" hidden></div>
+        <div class="toast-wrap" id="toasts"></div>
+
+      </div>
+    </div>
+    <div class="device-caption">390 × 844 · iPhone 15 Pro 模拟 · 纯前端 Demo，数据存 localStorage</div>
+  </div>
+
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

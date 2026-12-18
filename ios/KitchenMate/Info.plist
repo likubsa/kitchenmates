@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- ===== Bundle 标识 ===== -->
+    <key>CFBundleDevelopmentRegion</key>
+    <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <key>CFBundleDisplayName</key>
+    <string>厨伴</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>LSRequiresIPhoneOS</key>
+    <true/>
+
+    <!-- 启动屏：SwiftUI App 生命周期只需空字典声明 -->
+    <key>UILaunchScreen</key>
+    <dict/>
+
+    <!-- ===== 出口合规：不使用非豁免加密 ===== -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
+
+    <!-- ===== 权限说明（缺任意一项都会导致上架被拒） ===== -->
+    <!-- 相机权限：拍照识别冰箱结构 -->
+    <key>NSCameraUsageDescription</key>
+    <string>用于拍摄冰箱内部，识别空间分层与食材种类，帮助你记录冰箱里有什么。</string>
+
+    <!-- 相册权限：把厨具、调味品替换成真实照片 -->
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>用于从相册选择厨具或食材的实物照片，替换默认图标。仅在你主动选择时读取。</string>
+
+    <!-- 通知：临期食材与周期盘点提醒（本地通知，不依赖服务端推送） -->
+    <key>NSUserNotificationUsageDescription</key>
+    <string>用于在食材临期及盘点周期到期时提醒你检查冰箱与厨具。</string>
+
+    <!-- ===== 界面方向 ===== -->
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+    </array>
+
+    <!-- ===== 后台模式：后台同步 ===== -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>fetch</string>
+        <string>remote-notification</string>
+    </array>
+
+    <!--
+      Supabase 配置占位。
+      真实值由构建脚本通过环境变量注入，勿在仓库硬编码。
+      SUPABASE_URL / SUPABASE_ANON_KEY
+    -->
+    <key>SUPABASE_URL</key><string>$(SUPABASE_URL)</string>
+    <key>SUPABASE_ANON_KEY</key><string>$(SUPABASE_ANON_KEY)</string>
+</dict>
+</plist>

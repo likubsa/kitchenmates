@@ -1,0 +1,2179 @@
+/* ============================================================
+   厨伴 KitchenMate — 应用逻辑
+   ============================================================ */
+
+/* ---------- 图标 ---------- */
+const I = {
+  fridge:  '<svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M5 10h14"/><path d="M8 6v2M8 13v2"/></svg>',
+  camera:  '<svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  plus:    '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  pot:     '<svg viewBox="0 0 24 24"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h20M9 6v4M15 6v4"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+  user:    '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.4-3.7 4-5.5 7.5-5.5s6.1 1.8 7.5 5.5"/></svg>',
+  right:   '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  x:       '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check:   '<svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6"/></svg>',
+  wifi:    '<svg viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M6 12.6a10 10 0 0 1 12 0"/><path d="M9.3 16.2a5 5 0 0 1 5.4 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/></svg>',
+  wifioff: '<svg viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 6-3.7M16.5 6.7a15 15 0 0 1 5 2.3"/><path d="M6 12.6a10 10 0 0 1 4-2.4M14 10.3a10 10 0 0 1 4 2.3"/><path d="M9.3 16.2a5 5 0 0 1 5.4 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/></svg>',
+  trash:   '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  edit:    '<svg viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/></svg>',
+  layers:  '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+  clock:   '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  chef:    '<svg viewBox="0 0 24 24"><path d="M7 20h10M6.5 17h11v3h-11z"/><path d="M17.5 17c2 0 3-1.4 3-3.2 0-1.5-.9-2.8-2.2-3.3.3-2.5-1.7-4.5-4.3-4.5-1.3 0-2.6.6-3.4 1.6A4 4 0 0 0 4 10.5C4 12.3 5 17 5 17"/></svg>',
+  book:    '<svg viewBox="0 0 24 24"><path d="M4 4.5A2 2 0 0 1 6 3h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 18.5h15V21H6a2 2 0 0 1-2-2z"/></svg>',
+  cloud:   '<svg viewBox="0 0 24 24"><path d="M7 18.5a4 4 0 0 1-.6-8A5.5 5.5 0 0 1 17 9.6a3.9 3.9 0 0 1 .4 7.8z"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1.9 6.2"/><path d="M20 5v6h-6"/></svg>',
+  scan:    '<svg viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M3.5 12h17"/></svg>',
+  grid:    '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>',
+  minus:   '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  door:    '<svg viewBox="0 0 24 24"><path d="M4 3h16v18H4z"/><path d="M4 9h16"/><path d="M4 15h16"/><path d="M16 11v2"/></svg>',
+  image:   '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 17l5-5 4 4 3-2.5 4 4"/></svg>',
+  photo:   '<svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/><path d="M18 6.5l1.6-1.6"/></svg>',
+  bell:    '<svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>',
+  users:   '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 19c1.2-3.3 3.4-4.9 6.2-4.9s5 1.6 6.2 4.9"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6.1"/><path d="M17.5 14.4c2.2.5 3.6 2 4.5 4.6"/></svg>',
+  flame:   '<svg viewBox="0 0 24 24"><path d="M12 3s5 4.2 5 9a5 5 0 0 1-10 0c0-1.9 1-3.3 1-3.3S8 11 9 12.5c1.4-2 .3-5 3-9.5z"/></svg>',
+  hand:    '<svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V16a5 5 0 0 1-5 5h-1.5a5 5 0 0 1-4.2-2.3L6 15.5a1.6 1.6 0 0 1 2.5-2z"/></svg>'
+};
+
+/* ---------- 工具 ---------- */
+const $  = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+
+/* ============================================================
+   状态
+   ============================================================ */
+const LS_KEY = 'kitchenmate_demo_v1';
+const SCHEMA = 2;
+const DAY = 86400000;
+
+let state = load() || seedState();
+
+function seedState() {
+  return {
+    schema: SCHEMA,
+    fridge: clone(SEED_FRIDGE),
+    items: clone(SEED_ITEMS),
+    kitchen: clone(SEED_KITCHEN),
+    recipes: clone(SEED_RECIPES),
+    customRecipes: [],
+    online: true,
+    syncQueue: [],
+    lastSync: '刚刚',
+    tab: 'fridge',
+    recTab: 'all',
+    kitTab: 'cookware',
+    /* 家庭画像：人数与做饭频率，决定盘点周期 */
+    household: { size: 2, freq: 'w3' },
+    /* 各类上次盘点时间与当时记录的存量 */
+    checkins: {
+      fridge:    { lastAt: Date.now() - 3 * DAY,  count: 26 },
+      seasoning: { lastAt: Date.now() - 12 * DAY, count: 11 },
+      staple:    { lastAt: Date.now() - 16 * DAY, count: 8  },
+      cookware:  { lastAt: Date.now() - 9 * DAY,  count: 12 }
+    }
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    /* 结构校验：版本不符或关键字段缺失则回退到种子数据 */
+    if (s.schema !== SCHEMA) return null;
+    if (!s.fridge || !s.items || !s.kitchen || !s.recipes) return null;
+    if (!Array.isArray(s.customRecipes) || !Array.isArray(s.syncQueue)) return null;
+    /* 旧版本数据补齐新增字段 */
+    if (!s.household) s.household = { size: 2, freq: 'w3' };
+    if (!s.checkins) {
+      s.checkins = {
+        fridge:    { lastAt: Date.now() - 3 * DAY,  count: 26 },
+        seasoning: { lastAt: Date.now() - 12 * DAY, count: 11 },
+        staple:    { lastAt: Date.now() - 16 * DAY, count: 8  },
+        cookware:  { lastAt: Date.now() - 9 * DAY,  count: 12 }
+      };
+    }
+    return s;
+  } catch (e) { return null; }
+}
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* 记录一次变更（离线时进入同步队列） */
+function track(action, desc) {
+  if (!state.online) {
+    state.syncQueue.unshift({ action, desc, at: nowStr() });
+    if (state.syncQueue.length > 30) state.syncQueue.pop();
+  }
+}
+function nowStr() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+/* ============================================================
+   储物位工具：统一处理「柜内层」与「门储物格」
+   ============================================================ */
+
+/** 遍历某个分区的全部储物位（柜内层 + 各门的门格） */
+function slotsOf(comp) {
+  const list = (comp.shelves || []).map(sh => ({ ...sh, kind: 'shelf', doorId: null }));
+  (comp.doors || []).forEach(d => {
+    (d.shelves || []).forEach(sh => list.push({ ...sh, kind: 'door', doorId: d.id, doorName: d.name }));
+  });
+  return list;
+}
+
+/** 全冰箱所有储物位 */
+function allSlots() {
+  const out = [];
+  state.fridge.compartments.forEach(c => slotsOf(c).forEach(sh => out.push({ ...sh, comp: c })));
+  return out;
+}
+
+/** 按 id 找到储物位及其归属（分区 / 门） */
+function findSlot(shelfId) {
+  for (const c of state.fridge.compartments) {
+    for (const sh of slotsOf(c)) {
+      if (sh.id === shelfId) return { slot: sh, comp: c, door: sh.doorId ? (c.doors || []).find(d => d.id === sh.doorId) : null };
+    }
+  }
+  return null;
+}
+
+/** 是否门储物格 */
+function isDoorSlot(shelfId) {
+  const f = findSlot(shelfId);
+  return !!(f && f.slot.kind === 'door');
+}
+
+/* ============================================================
+   周期盘点提醒引擎
+   ============================================================ */
+
+/** 当前生效的周期参数 */
+function cycleParams() {
+  const hh = state.household || { size: 2, freq: 'w3' };
+  const freq = COOK_FREQ.find(f => f.k === hh.freq) || COOK_FREQ[2];
+  return { size: hh.size, freqKey: freq.k, freq, base: computeBaseCycle(hh.size, hh.freq) };
+}
+
+/** 某类当前的存量条数（用于判断盘点后是否有变化） */
+function countOf(kind) {
+  if (kind === 'fridge') return state.items.length;
+  if (kind === 'seasoning') return state.kitchen.seasoning.filter(x => x.on).length;
+  if (kind === 'staple') return state.kitchen.staple.filter(x => x.on).length;
+  if (kind === 'cookware') return state.kitchen.cookware.filter(x => x.on).length;
+  return 0;
+}
+
+/**
+ * 计算某类的盘点提醒状态
+ * 返回 { kind, label, cycleDays, lastAt, nextAt, daysLeft, due, overdue, delta, ... }
+ */
+function reminderOf(kind) {
+  const def = INVENTORY_KINDS.find(k => k.k === kind);
+  const cp = cycleParams();
+  const cycleDays = computeCycleDays(kind, cp.size, cp.freqKey);
+  const ck = state.checkins[kind] || { lastAt: 0, count: 0 };
+  const lastAt = ck.lastAt || Date.now();
+  const nextAt = lastAt + cycleDays * DAY;
+  const daysLeft = Math.ceil((nextAt - Date.now()) / DAY);
+  const cur = countOf(kind);
+  return {
+    kind, label: def.label, icon: def.icon,
+    cycleDays, lastAt, nextAt, daysLeft,
+    due: daysLeft <= 0,
+    overdue: daysLeft < 0,
+    /* 盘点后存量有变化 → 说明上次盘点之后被动过，提示可能有出入 */
+    delta: cur - (ck.count || 0),
+    curCount: cur,
+    lastCount: ck.count || 0,
+    status: daysLeft < 0 ? 'overdue' : daysLeft <= 1 ? 'soon' : 'ok'
+  };
+}
+
+/** 全部提醒，按紧急度排序 */
+function allReminders() {
+  return INVENTORY_KINDS
+    .map(k => reminderOf(k.k))
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
+/** 需要提醒的（到期或 1 天内到期） */
+function pendingReminders() {
+  return allReminders().filter(r => r.daysLeft <= 1);
+}
+
+/** 把上次盘点时间推到今天（用户确认「无更新」） */
+function confirmNoChange(kind) {
+  state.checkins[kind] = { lastAt: Date.now(), count: countOf(kind) };
+  track('checkin', `确认${INVENTORY_KINDS.find(k=>k.k===kind).label}无更新`);
+  save();
+}
+
+/** 完成一次盘点（用户实际改了东西） */
+function completeCheckin(kind) {
+  state.checkins[kind] = { lastAt: Date.now(), count: countOf(kind) };
+  track('checkin', `完成${INVENTORY_KINDS.find(k=>k.k===kind).label}盘点`);
+  save();
+}
+
+/* ---------- 时间格式化 ---------- */
+function fmtDate(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtRel(ts) {
+  const diff = Date.now() - ts;
+  const day = Math.floor(diff / DAY);
+  if (day <= 0) {
+    const h = Math.floor(diff / 3600000);
+    if (h <= 0) return '刚刚';
+    return h + ' 小时前';
+  }
+  if (day === 1) return '昨天';
+  if (day < 30) return day + ' 天前';
+  return Math.floor(day / 30) + ' 个月前';
+}
+function daysText(n) {
+  if (n < 0) return '已逾期 ' + Math.abs(n) + ' 天';
+  if (n === 0) return '今天到期';
+  if (n === 1) return '明天到期';
+  return n + ' 天后';
+}
+
+/* ============================================================
+   图片工具：真实图片上传（压缩为缩略图 base64，离线可用）
+   ============================================================ */
+
+/**
+ * 读取图片文件并压缩成最大 320px 的 JPEG base64
+ * 真实 App 中走 PhotosPicker + ImageIO 压缩 + Supabase Storage
+ */
+function readImageAsThumb(file, maxSize) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+      reject(new Error('不是图片文件'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('读取失败'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('解码失败'));
+      img.onload = () => {
+        const max = maxSize || 320;
+        let { width: w, height: h } = img;
+        const scale = Math.min(1, max / Math.max(w, h));
+        w = Math.round(w * scale); h = Math.round(h * scale);
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(cv.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/** 触发系统文件选择器 */
+function pickImageFile(cb) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', () => {
+    const f = inp.files && inp.files[0];
+    document.body.removeChild(inp);
+    if (f) cb(f);
+  });
+  inp.click();
+}
+
+/* ============================================================
+   推荐引擎（本地规则）
+   ============================================================ */
+function pantryNames() {
+  const s = new Set();
+  state.items.forEach(i => s.add(i.name));
+  state.kitchen.staple.forEach(x => x.on && s.add(x.name));
+  state.kitchen.seasoning.forEach(x => x.on && s.add(x.name));
+  return s;
+}
+function toolNames() {
+  return new Set(state.kitchen.cookware.filter(c => c.on).map(c => c.name));
+}
+
+/* 替代建议：缺少 X 时，可用 Y 顶上 */
+const SUBSTITUTE = {
+  '香醋':'白醋或柠檬汁', '白醋':'香醋或柠檬汁', '淀粉':'玉米淀粉或红薯淀粉',
+  '牛奶':'豆浆或燕麦奶', '盐':'鸡精或调味盐', '食用油':'橄榄油或菜籽油',
+  '白糖':'蜂蜜或红糖', '生抽':'酱油或味极鲜', '大蒜':'蒜粉或姜末',
+  '三文鱼':'龙利鱼或鲈鱼', '牛肉末':'猪肉末或鸡胸肉末', '虾仁':'鲜虾或冷冻虾仁',
+  '排骨':'鸡翅根或五花肉', '鸡蛋':'鹌鹑蛋或蛋液', '酸奶':'牛奶加柠檬汁',
+  '冷冻饺子':'速冻馄饨或手擀面', '柠檬':'白醋或柠檬汁', '紫菜':'海带或裙带菜',
+  '虾皮':'虾米或干贝', '花生米':'葵花籽或腰果', '干辣椒':'辣椒粉或剁椒',
+  '淀粉':'土豆淀粉或玉米淀粉', '青椒':'彩椒或尖椒', '土豆':'红薯或山药',
+  '胡萝卜':'白萝卜或莴笋', '五花肉':'猪肉或肥膘', '鸡胸肉':'鸡腿肉或里脊',
+  '豆腐':'嫩豆腐或豆干', '牛奶':'椰奶或燕麦奶', '面粉':'糯米粉或玉米粉',
+  '大米':'小米或黑米', '燕麦片':'玉米片或麦片', '红豆':'绿豆或芸豆',
+  '小葱':'大葱或香葱', '生菜':'油麦菜或菠菜', '番茄':'西红柿或圣女果',
+  '香油':'芝麻酱或菜籽油', '蚝油':'鱼露或鲍鱼汁', '白胡椒粉':'黑胡椒粉',
+  '蛋清':'全蛋或蛋白粉', '淡奶油':'椰浆或牛奶', '椰浆':'淡奶油或牛奶',
+  '西米':'糯米粉或小汤圆', '芒果':'菠萝或香蕉', '冬瓜':'丝瓜或白萝卜',
+  '玉米':'甜玉米粒或土豆', '猪肉':'牛肉或羊肉', '姜':'姜粉或蒜末',
+  '枸杞':'红枣或葡萄干', '八角':'香叶或桂皮', '味醂':'料酒或米酒'
+};
+
+function scoreRecipe(r, pantry, tools) {
+  const need = r.need || [];
+  const have = need.filter(n => pantry.has(n));
+  const miss = need.filter(n => !pantry.has(n));
+  const tNeed = r.tools || [];
+  const tHave = tNeed.filter(t => tools.has(t));
+  const tMiss = tNeed.filter(t => !tools.has(t));
+
+  const total = need.length + tNeed.length * 0.5;
+  const got   = have.length + tHave.length * 0.5;
+  const pct   = total === 0 ? 0 : Math.round(got / total * 100);
+
+  const missing = miss.map(n => ({ n, kind: 'food', sub: SUBSTITUTE[n] }))
+                      .concat(tMiss.map(t => ({ n: t, kind: 'tool', sub: null })));
+  const lackCount = miss.length + tMiss.length;
+
+  return {
+    pct, have, miss, tHave, tMiss, missing, lackCount,
+    ready:  lackCount === 0,
+    miss1:  lackCount === 1,
+    status: lackCount === 0 ? 'ready' : lackCount <= 2 ? 'mid' : 'low'
+  };
+}
+
+function allRecipes() {
+  return state.recipes.concat(state.customRecipes);
+}
+
+function recommend(recTab) {
+  const pantry = pantryNames();
+  const tools  = toolNames();
+  let list = allRecipes().map(r => ({ r, s: scoreRecipe(r, pantry, tools) }));
+
+  if (recTab === 'ready') list = list.filter(x => x.s.ready);
+  else if (recTab === 'miss1') list = list.filter(x => x.s.miss1);
+  else if (recTab !== 'all') list = list.filter(x => x.r.cat === recTab);
+
+  list.sort((a, b) => {
+    if (b.s.pct !== a.s.pct) return b.s.pct - a.s.pct;
+    return a.s.lackCount - b.s.lackCount;
+  });
+  return list;
+}
+
+/* 统计 */
+function stats() {
+  const pantry = pantryNames();
+  const tools  = toolNames();
+  let ready = 0, miss1 = 0;
+  allRecipes().forEach(r => {
+    const s = scoreRecipe(r, pantry, tools);
+    if (s.ready) ready++;
+    else if (s.miss1) miss1++;
+  });
+  return { ready, miss1 };
+}
+
+/* ============================================================
+   渲染 — 导航
+   ============================================================ */
+function renderNav() {
+  const nav = $('#nav');
+  const map = {
+    fridge: { title:'我的冰箱', sub:`${state.items.length} 件食材 · ${state.fridge.compartments.length} 个空间`, actions:'fridge' },
+    kitchen:{ title:'厨房清单', sub:'厨具 · 调味品 · 常备食材', actions:'kit' },
+    discover:{title:'发现', sub:'根据现有食材推荐', actions:'rec' },
+    me:     { title:'我的', sub:'账号 · 同步 · 设置', actions:'me' }
+  };
+  const c = map[state.tab];
+
+  let actions = '';
+  if (c.actions === 'fridge') {
+    const pend = pendingReminders();
+    actions = `
+      <button class="icon-btn ${pend.length ? 'badge' : ''}" ${pend.length ? `data-badge="${pend.length}"` : ''} data-act="openCheckin">${I.bell}</button>
+      <button class="icon-btn" data-act="camera">${I.camera}</button>
+      <button class="icon-btn accent" data-act="model">${I.layers}</button>`;
+  } else if (c.actions === 'kit') {
+    actions = `<button class="icon-btn accent" data-act="addKit">${I.plus}</button>`;
+  } else if (c.actions === 'rec') {
+    actions = `<button class="icon-btn accent" data-act="addRecipe">${I.plus}</button>`;
+  } else {
+    actions = `<button class="icon-btn" data-act="help">${I.user}</button>`;
+  }
+
+  nav.innerHTML = `
+    <div class="nav-row">
+      <div>
+        <div class="nav-title">${c.title}</div>
+        <div class="nav-sub">${c.sub}</div>
+      </div>
+      <div class="nav-actions">${actions}</div>
+    </div>`;
+}
+
+/* ============================================================
+   渲染 — 冰箱页
+   ============================================================ */
+function itemChip(i) {
+  const cls = i.expire < 0 ? 'expired' : (i.expire <= 2 ? 'expiring' : '');
+  const warn = i.expire < 0 ? '✕' : (i.expire <= 2 ? '!' : '');
+  return `<div class="fitem ${cls}" draggable="true" data-item="${i.id}" data-act="itemMenu" data-id="${i.id}">
+    <span class="chip-f sm" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>
+    <span>${esc(i.name)}</span>
+    ${i.qty ? `<span class="qty">${esc(i.qty)}${esc(i.unit||'')}</span>` : ''}
+    ${warn ? `<span class="warn">${warn}</span>` : ''}
+  </div>`;
+}
+
+function renderFridge() {
+  const fridge = state.fridge;
+
+  const compsHTML = fridge.compartments.map(c => {
+    /* 柜内层 */
+    const shelves = (c.shelves || []).map(sh => {
+      const items = state.items.filter(i => i.shelf === sh.id);
+      const chips = items.length ? items.map(itemChip).join('')
+        : `<div class="shelf-empty">${I.grid} 拖动食材到此处 / 点击层添加</div>`;
+      return `<div class="shelf" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
+        <div class="shelf-label"><span class="dot"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}</div>
+        <div class="shelf-items">${chips}</div>
+      </div>`;
+    }).join('');
+
+    /* 门储物格：独立成一列，模拟开门视角 */
+    const doors = (c.doors || []).map(d => {
+      const dshelves = (d.shelves || []).map(sh => {
+        const items = state.items.filter(i => i.shelf === sh.id);
+        const chips = items.length ? items.map(itemChip).join('')
+          : `<div class="shelf-empty sm">空</div>`;
+        return `<div class="shelf door-shelf" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
+          <div class="shelf-label"><span class="dot door"></span>${esc(sh.name)}
+            <button class="door-add" data-act="addToShelf" data-id="${sh.id}" title="添加到${esc(sh.name)}">${I.plus}</button>
+          </div>
+          <div class="shelf-items">${chips}</div>
+        </div>`;
+      }).join('');
+      const dcount = (d.shelves || []).reduce((n, sh) => n + state.items.filter(i => i.shelf === sh.id).length, 0);
+      return `<div class="door-unit">
+        <div class="door-head">${I.door}<span>${esc(d.name)}</span><i>${dcount}件</i></div>
+        <div class="door-body">${dshelves}</div>
+      </div>`;
+    }).join('');
+
+    const hasDoor = (c.doors || []).length > 0;
+    const layerCount = (c.shelves || []).length + (c.doors || []).reduce((n,d)=>n+(d.shelves||[]).length,0);
+
+    return `<div class="compartment ${c.type === 'freezer' ? 'freezer' : ''}" data-comp="${c.id}">
+      <div class="comp-head"><span>${esc(c.name)}</span><span class="cnt">${c.temp} · ${layerCount}个储物位</span></div>
+      <div class="comp-body">
+        <div class="comp-main">${shelves}</div>
+        ${hasDoor ? `<div class="comp-door">${doors}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const expiring = state.items.filter(i => i.expire <= 2).length;
+  const pend = pendingReminders();
+
+  return `
+    ${pend.length ? renderReminderStrip() : ''}
+    <div class="fridge-shell">
+      <div class="fridge-top">
+        <div class="fridge-name">${I.fridge} ${esc(fridge.name)}</div>
+        <div class="fridge-temp">${fridge.compartments.map(c=>c.temp).join(' · ')}</div>
+      </div>
+      ${compsHTML}
+      <div class="fridge-actions">
+        <button class="btn ghost" data-act="camera">${I.camera} 拍照建模</button>
+        <button class="btn dark" data-act="openManual">${I.layers} 手动建模</button>
+      </div>
+    </div>
+
+    <div class="hint-card">
+      ${I.hand}
+      <div>拖动食材卡片可换层存放、也可以拖进右侧的门储物格；点击卡片可改数量、换层或删除。过期食材标红，临期标橙。</div>
+    </div>
+
+    <div class="sec-head"><span class="sec-title">临期提醒</span><span class="sec-more" data-act="goDiscover">去做菜 →</span></div>
+    ${expiring ? `<div class="list">${state.items.filter(i=>i.expire<=2).map(i=>`
+      <div class="row" data-act="itemMenu" data-id="${i.id}">
+        <span class="chip-f" style="background:${CAT[i.cat].color}">${esc(i.char)}</span>
+        <div class="row-main">
+          <div class="row-name">${esc(i.name)}</div>
+          <div class="row-desc">${i.expire < 0 ? '已过期 ' + Math.abs(i.expire) + ' 天' : '还剩 ' + i.expire + ' 天'} · ${esc(shelfName(i.shelf))}</div>
+        </div>
+        <span class="row-tag ${i.expire < 0 ? 'bad' : 'warn'}">${i.expire < 0 ? '过期' : '临期'}</span>
+      </div>`).join('')}</div>`
+      : `<div class="card" style="padding:16px;text-align:center;color:var(--muted);font-size:12.5px">暂无临期食材 👍</div>`}`;
+}
+
+function shelfName(id) {
+  for (const c of state.fridge.compartments) {
+    for (const sh of slotsOf(c)) {
+      if (sh.id === id) {
+        return sh.kind === 'door'
+          ? c.name + ' · ' + sh.doorName + ' · ' + sh.name
+          : c.name + ' · ' + sh.name;
+      }
+    }
+  }
+  return '未知位置';
+}
+
+/* ============================================================
+   渲染 — 厨房页
+   ============================================================ */
+function renderKitchen() {
+  const tabs = [
+    { k:'cookware',  label:'厨具',   list: state.kitchen.cookware },
+    { k:'seasoning', label:'调味品', list: state.kitchen.seasoning },
+    { k:'staple',    label:'常备食材', list: state.kitchen.staple }
+  ];
+  const cur = tabs.find(t => t.k === state.kitTab);
+
+  const grid = cur.list.map(x => `
+    <div class="gitem ${x.on ? '' : 'off'} ${x.img ? 'has-img' : ''}" data-act="toggleKit" data-kind="${cur.k}" data-id="${x.id}">
+      ${x.on ? `<span class="tick">${I.check}</span>` : ''}
+      ${x.img
+        ? `<span class="thumb"><img src="${x.img}" alt="${esc(x.name)}"></span>`
+        : `<span class="chip-f" style="background:${cur.k==='cookware'?'#3D7EA6':cur.k==='seasoning'?'#8A6BA8':'#A8894E'}">${esc(x.char || x.name[0])}</span>`}
+      <div class="gn">${esc(x.name)}</div>
+      <div class="gs">${x.on ? (x.qty ? '有 · ' + esc(x.qty) : '已有') : '没有'}</div>
+      <button class="photo-btn" data-act="kitPhoto" data-kind="${cur.k}" data-id="${x.id}" title="替换为真实图片">${I.photo}</button>
+    </div>`).join('');
+
+  const onCount = cur.list.filter(x=>x.on).length;
+
+  return `
+    <div class="segmented">
+      ${tabs.map(t => `<button class="${t.k===state.kitTab?'on':''}" data-act="kitTab" data-id="${t.k}">${t.label} ${t.list.filter(x=>x.on).length}</button>`).join('')}
+    </div>
+    <div class="sec-head">
+      <span class="sec-title">${cur.label}</span>
+      <span class="sec-more" data-act="addKit">＋ 添加</span>
+    </div>
+    <div class="grid-items">
+      ${grid}
+      <div class="add-tile" data-act="addKit">${I.plus}添加</div>
+    </div>
+    <div class="hint-card" style="margin-top:16px">
+      ${I.pot}
+      <div>点击卡片可切换「有 / 没有」。这些信息会直接影响推荐结果——比如没有烤箱，就不会再推烤箱类菜品。</div>
+    </div>
+    <div class="hint-card" style="margin-top:8px;background:#F3F1FA;border-color:#DCD6EE;color:#5A4B78">
+      ${I.image}
+      <div>点卡片右下角的相机图标，可把厨具/调料替换成<strong>真实照片</strong>——图片压缩后存本地，离线也能显示；联网后同步到云端图库。</div>
+    </div>
+    <div style="height:8px"></div>
+    <div class="sec-head"><span class="sec-title">当前状态</span></div>
+    <div class="card" style="padding:13px 14px">
+      <div class="row" style="padding:0;border:0;box-shadow:none;background:none">
+        <span class="chip-f" style="background:#DD6238">${onCount}</span>
+        <div class="row-main">
+          <div class="row-name">${cur.label} · 共 ${cur.list.length} 项</div>
+          <div class="row-desc">已拥有 ${onCount} 项，未拥有 ${cur.list.length - onCount} 项</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ============================================================
+   渲染 — 周期盘点提醒
+   ============================================================ */
+
+/** 顶部提醒条：有到期/临期项目时显示 */
+function renderReminderStrip() {
+  const pend = pendingReminders();
+  if (!pend.length) return '';
+  const worst = pend[0];
+  const label = worst.overdue ? '该盘点冰箱了' : worst.daysLeft === 0 ? '今天该盘点了' : '明天该盘点了';
+  return `<div class="remind-strip ${worst.overdue ? 'urgent' : 'soon'}" data-act="openCheckin">
+    <span class="rs-ico">${I.bell}</span>
+    <div class="rs-body">
+      <div class="rs-title">${label}</div>
+      <div class="rs-desc">${pend.map(r => r.label).join('、')} 待更新 · 上次更新于 ${fmtRel(reminderOf(pend[0].kind).lastAt)}</div>
+    </div>
+    <span class="rs-go">${I.right}</span>
+  </div>`;
+}
+
+/** 单条提醒卡片（我的页用） */
+function renderReminderRow(r) {
+  const cls = r.status === 'overdue' ? 'overdue' : r.status === 'soon' ? 'soon' : 'ok';
+  const pill = r.overdue ? '已逾期' : r.daysLeft === 0 ? '今天' : r.daysLeft === 1 ? '明天' : r.daysLeft + ' 天后';
+  return `<div class="remind-row">
+    <div class="rr-icon ${cls}">${esc(r.icon)}</div>
+    <div class="rr-main">
+      <div class="rr-title">${esc(r.label)}
+        <span class="rr-pill ${cls}">${pill}</span>
+      </div>
+      <div class="rr-desc">上次更新 ${fmtDate(r.lastAt)}（${fmtRel(r.lastAt)}） · 每 ${r.cycleDays} 天盘点一次</div>
+      <div class="rr-next">下次提醒 ${fmtDate(r.nextAt)} · ${daysText(r.daysLeft)}</div>
+    </div>
+    <div class="rr-actions">
+      <button class="rr-btn primary" data-act="quickConfirm" data-kind="${r.kind}">确认无更新</button>
+      <button class="rr-btn" data-act="openCheckin" data-kind="${r.kind}">去盘点</button>
+    </div>
+  </div>`;
+}
+
+/**
+ * 盘点页：逐类核对食材/厨具是否还在
+ * 支持「全部还在」= 快速确认无更新
+ */
+function openCheckin(kind) {
+  const target = kind || (pendingReminders()[0] && pendingReminders()[0].kind) || 'fridge';
+  const cp = cycleParams();
+
+  /* 当前该类的清单 */
+  let entries = [];
+  if (target === 'fridge') {
+    entries = state.items.map(i => ({
+      id: i.id, name: i.name, char: i.char,
+      color: CAT[i.cat].color,
+      desc: `${shelfName(i.shelf)} · ${i.qty || 1}${i.unit || ''}`,
+      warn: i.expire <= 2 ? (i.expire < 0 ? '已过期' : `临期 ${i.expire} 天`) : ''
+    }));
+  } else {
+    const list = state.kitchen[target] || [];
+    entries = list.map(x => ({
+      id: x.id, name: x.name, char: x.char,
+      color: target === 'cookware' ? '#3D7EA6' : target === 'seasoning' ? '#8A6BA8' : '#A8894E',
+      desc: x.qty ? '存余 ' + x.qty : (x.on ? '在用' : '暂无'),
+      warn: '', img: x.img
+    }));
+  }
+
+  const r = reminderOf(target);
+  const def = INVENTORY_KINDS.find(k => k.k === target);
+
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">盘点${esc(def.label)}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">${cp.size} 人 · ${esc(cp.freq.label)} · 每 ${r.cycleDays} 天核对一次</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="checkin-meta">
+        <div><span>上次更新</span><b>${fmtDate(r.lastAt)}</b><i>${fmtRel(r.lastAt)}</i></div>
+        <div><span>下次提醒</span><b>${fmtDate(r.nextAt)}</b><i>${daysText(r.daysLeft)}</i></div>
+      </div>
+
+      <div class="segmented" id="checkinKindSeg" style="margin-top:14px">
+        ${INVENTORY_KINDS.map(k => `<button class="${k.k===target?'on':''}" data-act="checkinKind" data-id="${k.k}">${k.label}</button>`).join('')}
+      </div>
+
+      <div class="sec-head"><span class="sec-title">逐项核对（${entries.length} 项）</span>
+        <span class="sec-more" data-act="quickConfirm" data-kind="${target}">全部还在</span></div>
+
+      <div class="checkin-list" id="checkinList">
+        ${entries.map(e => `
+          <div class="ci-row" data-ci-id="${e.id}" data-ci-state="on">
+            <span class="row-check on">${I.check}</span>
+            ${e.img ? `<span class="thumb xs"><img src="${e.img}" alt=""></span>`
+                    : `<span class="chip-f sm" style="background:${e.color}">${esc(e.char || e.name[0])}</span>`}
+            <div class="ci-main">
+              <div class="ci-name">${esc(e.name)}</div>
+              <div class="ci-desc">${esc(e.desc)}${e.warn ? ' · <span class="ci-warn">' + esc(e.warn) + '</span>' : ''}</div>
+            </div>
+            <span class="ci-state">在</span>
+          </div>`).join('') || `<div class="empty" style="padding:22px"><p>该分类暂无条目</p></div>`}
+      </div>
+
+      <div class="hint-card" style="margin-top:14px">
+        ${I.hand}
+        <div>点击左侧圆圈把「已经用完 / 不在了」的物品划掉。保存时只有划掉的会被删除，其余保留；也可以直接点「全部还在」快速确认无更新。</div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        <button class="btn ghost" data-act="quickConfirm" data-kind="${target}">${I.check} 全部还在</button>
+        <button class="btn" data-act="saveCheckin" data-kind="${target}">保存盘点结果</button>
+      </div>
+    </div>`);
+}
+
+/* ============================================================
+   渲染 — 发现页
+   ============================================================ */
+function renderDiscover() {
+  const st = stats();
+  const list = recommend(state.recTab);
+  const online = state.online;
+
+  const counts = {
+    all: allRecipes().length,
+    dish: allRecipes().filter(r=>r.cat==='dish').length,
+    soup: allRecipes().filter(r=>r.cat==='soup').length,
+    dessert: allRecipes().filter(r=>r.cat==='dessert').length,
+    ready: st.ready, miss1: st.miss1
+  };
+
+  const banner = online
+    ? `<div class="net-banner online">${I.wifi}<div>已联网 · 云端菜谱库已同步，本地规则 + 云端精选共同排序</div></div>`
+    : `<div class="net-banner offline">${I.wifioff}<div>离线模式 · 使用本地菜谱库与本地规则引擎${state.syncQueue.length ? '，' + state.syncQueue.length + ' 项变更待同步' : ''}</div></div>`;
+
+  const cards = list.map(({ r, s }) => {
+    const c = RECIPE_CAT[r.cat];
+    const stCls = s.ready ? 'ok' : s.status === 'mid' ? 'mid' : 'low';
+    const missHTML = s.missing.length ? `
+      <div class="rc-miss">
+        <span class="miss-label">还缺</span>
+        ${s.missing.slice(0,5).map(m => `
+          <span class="miss-chip ${m.kind === 'tool' ? 'tool' : ''}">${esc(m.n)}${m.kind === 'tool' ? '（厨具）' : ''}</span>
+          ${m.sub ? `<span class="miss-chip sub">可用${esc(m.sub)}替代</span>` : ''}`).join('')}
+        ${s.missing.length > 5 ? `<span class="miss-label">等 ${s.missing.length} 样</span>` : ''}
+      </div>` : `
+      <div class="rc-miss"><span class="miss-chip have">${I.check} 食材与厨具齐全，现在就能做</span></div>`;
+
+    return `<div class="rcard" data-act="recipeDetail" data-id="${r.id}">
+      <div class="rc-top">
+        <div class="rc-icon" style="background:${c.color}">${esc(r.char)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="rc-name">${esc(r.name)}</div>
+          <div class="rc-meta">
+            <span>${I.clock}${r.time}分钟</span>
+            <span>${I.chef}${esc(r.diff)}</span>
+            <span>${c.name}</span>
+            ${r.custom ? '<span style="color:var(--accent);font-weight:600">我的菜谱</span>' : ''}
+          </div>
+        </div>
+        <div class="rc-match">
+          <div class="rc-pct ${stCls}">${s.pct}<small>%</small></div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px">${s.ready ? '可做' : '差' + s.lackCount + '样'}</div>
+        </div>
+      </div>
+      <div class="rc-bar"><div class="rc-fill ${stCls}" style="width:${s.pct}%"></div></div>
+      ${missHTML}
+    </div>`;
+  }).join('');
+
+  return `
+    ${banner}
+    <div class="filter-bar">
+      ${RECIPE_TABS.map(t => `<button class="fchip ${state.recTab===t.k?'on':''}" data-act="recTab" data-id="${t.k}">${t.label}<span class="n">${counts[t.key]}</span></button>`).join('')}
+    </div>
+    ${cards || `<div class="empty">
+      <div class="empty-ico">${I.chef}</div>
+      <h3>这个筛选下暂时没有菜谱</h3>
+      <p>换个分类看看，或者到厨房补齐厨具与调料</p>
+    </div>`}`;
+}
+
+/* ============================================================
+   渲染 — 我的
+   ============================================================ */
+function renderMe() {
+  const q = state.syncQueue.length;
+  const cp = cycleParams();
+  return `
+    <div class="profile">
+      <div class="avatar">厨</div>
+      <div>
+        <div class="profile-name">主厨</div>
+        <div class="profile-sub">已管理 ${state.items.length} 件食材 · ${allRecipes().length} 道菜谱</div>
+      </div>
+    </div>
+
+    <div class="remind-panel">
+      <div class="rp-head">
+        <div>
+          <div class="rp-title">${I.bell} 周期盘点提醒</div>
+          <div class="rp-sub">按 ${cp.size} 人 · ${esc(cp.freq.label)} 自动推算周期</div>
+        </div>
+        <button class="rp-cfg" data-act="openCycleCfg">${I.edit} 调整</button>
+      </div>
+      <div class="rp-list">
+        ${allReminders().map(r => renderReminderRow(r)).join('')}
+      </div>
+    </div>
+
+    <div class="sync-box">
+      <div class="sync-stat">
+        <b>数据同步</b>
+        <span class="sync-pill ${q ? 'pending' : ''}">${state.online ? (q ? q + ' 项待同步' : '已同步') : '离线模式'}</span>
+      </div>
+      <div class="sync-list">
+        <div><span class="dt">状态</span><span>${state.online ? '在线 · 变更实时写入云端' : '离线 · 变更暂存本地'}</span></div>
+        <div><span class="dt">上次同步</span><span>${esc(state.lastSync)}</span></div>
+        ${q ? state.syncQueue.slice(0,4).map(s => `<div><span class="dt">${esc(s.at)}</span><span>${esc(s.desc)}</span></div>`).join('') : ''}
+        ${q > 4 ? `<div><span class="dt"></span><span style="color:var(--muted)">还有 ${q-4} 项…</span></div>` : ''}
+      </div>
+      ${q && state.online ? `<button class="btn sm block" style="margin-top:11px" data-act="sync">${I.refresh} 立即同步</button>` : ''}
+    </div>
+
+    <div class="set-group">
+      <div class="set-row" data-act="toggleNet">
+        <span class="set-ico">${state.online ? I.wifi : I.wifioff}</span>
+        <span class="set-label">联网使用</span>
+        <span class="set-value">${state.online ? '已开启' : '已关闭'}</span>
+        <div class="switch ${state.online ? 'on' : ''}" id="netSwitch"></div>
+      </div>
+      <div class="set-row" data-act="goDiscover">
+        <span class="set-ico">${I.sparkle}</span>
+        <span class="set-label">智能推荐</span>
+        <span class="set-value">本地规则 + 云端精选</span>
+      </div>
+      <div class="set-row" data-act="goFridge">
+        <span class="set-ico">${I.fridge}</span>
+        <span class="set-label">冰箱空间管理</span>
+        <span class="set-value">${state.fridge.compartments.length} 个空间</span>
+      </div>
+      <div class="set-row" data-act="myRecipes">
+        <span class="set-ico">${I.book}</span>
+        <span class="set-label">我的自定义菜谱</span>
+        <span class="set-value">${state.customRecipes.length} 道</span>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <div class="set-row" data-act="exportData">
+        <span class="set-ico">${I.cloud}</span>
+        <span class="set-label">导出/导入数据</span>
+        <span class="set-value">JSON</span>
+      </div>
+      <div class="set-row" data-act="resetAll">
+        <span class="set-ico">${I.trash}</span>
+        <span class="set-label">清空并重置</span>
+        <span class="set-value"></span>
+      </div>
+    </div>
+
+    <div class="small-note" style="text-align:center;margin-top:16px">
+      厨伴 KitchenMate · 交互原型 v0.1<br>本 Demo 为纯前端模拟，数据保存在浏览器 localStorage
+    </div>`;
+}
+
+/* ============================================================
+   Tab 栏
+   ============================================================ */
+function renderTabs() {
+  const tabs = [
+    { k:'fridge',   label:'冰箱', ico:I.fridge },
+    { k:'kitchen',  label:'厨房', ico:I.pot },
+    { k:'discover', label:'发现', ico:I.sparkle },
+    { k:'me',       label:'我的', ico:I.user }
+  ];
+  $('#tabbar').innerHTML = tabs.map(t => `
+    <button class="tab ${state.tab===t.k?'on':''}" data-act="tab" data-id="${t.k}">
+      ${t.ico}<span>${t.label}</span>
+    </button>`).join('');
+}
+
+/* ============================================================
+   主渲染
+   ============================================================ */
+function render() {
+  renderNav();
+  $('#content').innerHTML =
+    state.tab === 'fridge'   ? renderFridge() :
+    state.tab === 'kitchen'  ? renderKitchen() :
+    state.tab === 'discover' ? renderDiscover() :
+    renderMe();
+  renderTabs();
+  $('#sbNet').textContent = state.online ? 'WiFi' : '离线';
+  $('.sb-right').classList.toggle('offline', !state.online);
+  save();
+}
+
+/* ============================================================
+   Toast
+   ============================================================ */
+let toastTimer;
+function toast(msg) {
+  const w = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  w.appendChild(el);
+  clearTimeout(toastTimer);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = '.3s'; setTimeout(()=>el.remove(), 300); }, 2100);
+}
+
+/* ============================================================
+   覆盖层 / 底部弹窗
+   ============================================================ */
+function openSheet(html) {
+  const ov = $('#overlay');
+  ov.hidden = false;
+  ov.innerHTML = `<div class="sheet">${html}</div>`;
+}
+function closeSheet() {
+  const ov = $('#overlay');
+  ov.hidden = true;
+  ov.innerHTML = '';
+}
+function openFull(html) {
+  const ov = $('#overlay');
+  ov.hidden = false;
+  ov.innerHTML = html;
+}
+
+/* ---------- 物品菜单 ---------- */
+function openItemMenu(id) {
+  const it = state.items.find(x => x.id === id);
+  if (!it) return;
+  const c = CAT[it.cat];
+
+  const shelves = [];
+  state.fridge.compartments.forEach(cp => {
+    slotsOf(cp).forEach(sh => {
+      const isDoor = sh.kind === 'door';
+      shelves.push(`<div class="row ${isDoor ? 'is-door' : ''}" data-act="moveItem" data-id="${it.id}" data-shelf="${sh.id}">
+        <span class="chip-f sm" style="background:${sh.id===it.shelf?'var(--accent)':isDoor?'#7E96A6':'#B9C6CF'}">${isDoor?I.door:esc(sh.name[0])}</span>
+        <div class="row-main">
+          <div class="row-name">${esc(cp.name)} · ${isDoor ? esc(sh.doorName) + ' · ' + esc(sh.name) : esc(sh.name)}</div>
+          <div class="row-desc">${esc(sh.note||'') || (isDoor ? '门储物格' : '')}</div>
+        </div>
+        ${sh.id===it.shelf ? `<span class="row-tag ok">当前</span>` : `<span class="row-tag">移入</span>`}
+      </div>`);
+    });
+  });
+
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">${esc(it.name)}</div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="card" style="padding:13px;display:flex;gap:12px;align-items:center">
+        <span class="chip-f lg" style="background:${c.color}">${esc(it.char)}</span>
+        <div style="flex:1">
+          <div style="font-size:14px;font-weight:600">${esc(it.name)}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">
+            ${c.name} · ${esc(shelfName(it.shelf))} · ${it.expire<0?'已过期':('保质 '+it.expire+' 天')}
+          </div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label>数量</label>
+        <div class="field-row">
+          <input class="input" type="number" id="qtyInput" value="${it.qty}" min="0">
+          <input class="input" id="unitInput" value="${esc(it.unit||'')}" placeholder="单位">
+        </div>
+      </div>
+      <div class="field">
+        <label>保鲜期（天）</label>
+        <input class="input" type="number" id="expInput" value="${it.expire}">
+      </div>
+      <div class="field">
+        <label>存放位置</label>
+        <div class="list" style="gap:6px">${shelves}</div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        <button class="btn ghost" data-act="delItem" data-id="${it.id}">${I.trash} 删除</button>
+        <button class="btn" data-act="saveItem" data-id="${it.id}">保存修改</button>
+      </div>
+    </div>`);
+}
+
+/* ---------- 新增物品到某层 ---------- */
+function openAddItem(shelfId) {
+  const cand = FOOD_LIBRARY;
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">添加到 ${esc(shelfName(shelfId))}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">选择已有食材或自定义新增</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>搜索食材</label>
+        <input class="input" id="foodSearch" placeholder="输入名称，如 西兰花 / 鸡蛋">
+      </div>
+      <div class="field">
+        <label>常用食材</label>
+        <div class="grid-items" id="foodGrid" style="grid-template-columns:repeat(4,1fr)">
+          ${cand.map(f => `<div class="gitem" data-act="pickFood" data-name="${esc(f.name)}" data-char="${esc(f.char)}" data-cat="${f.cat}">
+            <span class="chip-f sm" style="background:${CAT[f.cat].color}">${esc(f.char)}</span>
+            <div class="gn" style="font-size:11px">${esc(f.name)}</div>
+          </div>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <label>自定义新增</label>
+        <div class="field-row">
+          <input class="input" id="newFood" placeholder="食材名称">
+          <input class="input" id="newQty" placeholder="数量" style="max-width:88px">
+        </div>
+        <button class="btn block sm" style="margin-top:9px" data-act="customFood" data-shelf="${shelfId}">${I.plus} 添加自定义食材</button>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" data-act="close">完成</button>
+    </div>`);
+  openAddItem._shelf = shelfId;
+}
+
+/* ---------- 建模：拍照 / 手动 ---------- */
+function openModelChoice() {
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">建模冰箱空间</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">选择方式开始</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="camera-pick">
+        <div class="cam-opt" data-act="openCamera">
+          ${I.camera}<b>拍照识别建模</b><small>拍摄冰箱内部，自动识别空间分层</small>
+        </div>
+        <div class="cam-opt" data-act="openManual">
+          ${I.grid}<b>手动创建空间</b><small>自定义冷冻/冷藏室与层数</small>
+        </div>
+      </div>
+      <div class="hint-card" style="margin-top:14px">
+        ${I.sparkle}
+        <div>拍照识别在真机上使用 VisionKit 实时物体检测 + 自定义空间分割模型；本 Demo 以模拟动画演示交互流程。</div>
+      </div>
+    </div>`);
+}
+
+/* ---------- 拍照识别流程 ---------- */
+let scanTimer = null;
+function openCamera() {
+  openFull(`
+    <div class="scan">
+      <div class="scan-view">
+        <div class="scan-grid"><div></div><div></div><div></div><div></div></div>
+        <div class="scan-laser"></div>
+        <div class="scan-hint">将摄像头对准冰箱内部，识别分层结构</div>
+      </div>
+      <div class="scan-bar">
+        <div>
+          <div class="scan-title">识别冰箱结构</div>
+          <div class="scan-sub" id="scanSub">自动检测横向隔板与冷冻/冷藏分区</div>
+        </div>
+        <button class="shutter" id="shutter" data-act="doScan"></button>
+      </div>
+    </div>`);
+}
+
+function doScan() {
+  const sub = $('#scanSub');
+  const sh = $('#shutter');
+  if (!sub) return;
+  sub.textContent = '正在识别空间结构…';
+  sh.classList.add('rec');
+  setTimeout(() => {
+    sh.classList.remove('rec');
+    openDetectResult();
+  }, 1600);
+}
+
+function openDetectResult() {
+  const detected = [
+    { name:'冷藏室', char:'冷', conf:96, shelf:'sh_low',  type:'fridge',  note:'上层 / 中层 / 下层 / 果蔬抽屉 + 门 3 格' },
+    { name:'冷冻室', char:'冻', conf:91, shelf:'sh_f2',   type:'freezer', note:'冷冻上层 / 冷冻下层 + 门 1 格' }
+  ];
+  const foods = [
+    { name:'西红柿', char:'柿', cat:'veg',   conf:94, shelf:'sh_low'  },
+    { name:'鸡蛋',   char:'蛋', cat:'meat',  conf:89, shelf:'sh_mid'  },
+    { name:'牛奶',   char:'奶', cat:'dairy', conf:86, shelf:'dsh_c1' },
+    { name:'大白菜', char:'菜', cat:'veg',   conf:78, shelf:'sh_draw' }
+  ];
+
+  openFull(`
+    <div class="scan" style="background:var(--bg)">
+      <div style="flex:none;padding:16px 20px 10px;background:var(--bg)">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div class="sheet-title">识别结果</div>
+          <button class="sheet-close" data-act="close">${I.x}</button>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:4px">已识别 2 个空间 · ${foods.length} 件食材，确认后入库</div>
+      </div>
+      <div style="flex:1;overflow-y:auto;padding:4px 20px 20px">
+        <div class="sec-head"><span class="sec-title">空间结构</span></div>
+        <div class="detect-list">
+          ${detected.map(d => `
+            <div class="detect">
+              <span class="chip-f" style="background:${d.type==='freezer'?'#3D7EA6':'#5B8C5A'}">${esc(d.char)}</span>
+              <div style="flex:1">
+                <div style="font-size:13.5px;font-weight:600">${esc(d.name)}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(d.note)}</div>
+              </div>
+              <span class="shelf-assign">${esc(shelfName(d.shelf))}</span>
+              <span class="conf ${d.conf<90?'mid':''}">${d.conf}%</span>
+            </div>`).join('')}
+        </div>
+
+        <div class="sec-head"><span class="sec-title">识别到的食材</span><span class="sec-more">全部勾选</span></div>
+        <div class="detect-list" id="detectFoods">
+          ${foods.map((f,i) => `
+            <div class="detect" data-act="toggleDetect" data-id="${i}">
+              <span class="row-check on">${I.check}</span>
+              <span class="chip-f" style="background:${CAT[f.cat].color}">${esc(f.char)}</span>
+              <div style="flex:1">
+                <div style="font-size:13.5px;font-weight:600">${esc(f.name)}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(shelfName(f.shelf))}</div>
+              </div>
+              <span class="conf ${f.conf<85?'mid':''}">${f.conf}%</span>
+            </div>`).join('')}
+        </div>
+        <div class="hint-card" style="margin-top:14px">
+          ${I.sparkle}
+          <div>真机上识别完成后可直接拖拽修正存放层位；未识别的区域可手动补充分层。</div>
+        </div>
+      </div>
+      <div class="scan-bar" style="background:var(--bg);border-top:1px solid var(--line-2);padding:12px 20px 28px">
+        <button class="btn ghost" data-act="close" style="flex:none">取消</button>
+        <button class="btn" style="flex:1" data-act="confirmDetect">确认入库</button>
+      </div>
+    </div>`);
+  window.__detectedFoods = foods;
+  window.__detectSel = foods.map(() => true);
+}
+
+/* ---------- 手动建模 ---------- */
+function openManualModel() {
+  const f = state.fridge;
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">手动创建冰箱空间</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">自定义冷藏/冷冻分区与层数</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>冰箱名称</label>
+        <input class="input" id="fridgeName" value="${esc(f.name)}">
+      </div>
+      <div class="sec-head"><span class="sec-title">分区与分层</span>
+        <span class="sec-more" data-act="addComp">＋ 新增分区</span></div>
+      <div id="compEditor">
+        ${f.compartments.map((c, ci) => `
+          <div class="card" style="padding:12px;margin-bottom:9px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px">
+              <span class="chip-f sm" style="background:${c.type==='freezer'?'#3D7EA6':'#5B8C5A'}">${esc(c.name[0])}</span>
+              <input class="input" style="padding:6px 9px;font-size:13px;font-weight:600" value="${esc(c.name)}" data-act="renameComp" data-ci="${ci}" data-field="name">
+              <select class="input" style="padding:6px 8px;font-size:12px;max-width:88px" data-act="renameComp" data-ci="${ci}" data-field="type">
+                <option value="fridge" ${c.type==='fridge'?'selected':''}>冷藏</option>
+                <option value="freezer" ${c.type==='freezer'?'selected':''}>冷冻</option>
+              </select>
+              <button class="sheet-close" data-act="delComp" data-ci="${ci}">${I.trash}</button>
+            </div>
+            ${c.shelves.map((sh, si) => `
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+                <span style="font-size:11px;color:var(--muted);width:34px;flex:none">第${si+1}层</span>
+                <input class="input" style="padding:6px 9px;font-size:12.5px" value="${esc(sh.name)}" data-act="renameShelf" data-ci="${ci}" data-si="${si}" data-field="name">
+                <input class="input" style="padding:6px 9px;font-size:11.5px;max-width:104px" value="${esc(sh.note||'')}" placeholder="备注" data-act="renameShelf" data-ci="${ci}" data-si="${si}" data-field="note">
+                <button class="sheet-close" data-act="delShelf" data-ci="${ci}" data-si="${si}">${I.x}</button>
+              </div>`).join('')}
+            <button class="btn ghost sm" style="width:100%;margin-top:4px" data-act="addShelf" data-ci="${ci}">${I.plus} 增加一层</button>
+
+            <!-- 门储物格 -->
+            <div class="door-edit">
+              <div class="de-head">
+                <span>${I.door} 门储物格</span>
+                <button class="sec-more" data-act="addDoor" data-ci="${ci}">＋ 增加门</button>
+              </div>
+              ${(c.doors||[]).map((d, di) => `
+                <div class="de-door">
+                  <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+                    <input class="input" style="padding:5px 8px;font-size:12px;font-weight:600" value="${esc(d.name)}" data-act="renameDoor" data-ci="${ci}" data-di="${di}" data-field="name">
+                    <button class="sheet-close" data-act="delDoor" data-ci="${ci}" data-di="${di}">${I.x}</button>
+                  </div>
+                  ${(d.shelves||[]).map((sh, si) => `
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;padding-left:8px">
+                      <span style="font-size:10.5px;color:var(--muted);width:44px;flex:none">${esc(sh.name)}</span>
+                      <input class="input" style="padding:5px 8px;font-size:11.5px" value="${esc(sh.note||'')}" placeholder="备注" data-act="renameDoorShelf" data-ci="${ci}" data-di="${di}" data-si="${si}" data-field="note">
+                      <button class="sheet-close" data-act="delDoorShelf" data-ci="${ci}" data-di="${di}" data-si="${si}">${I.x}</button>
+                    </div>`).join('')}
+                  <button class="btn ghost sm" style="width:100%;margin-top:2px" data-act="addDoorShelf" data-ci="${ci}" data-di="${di}">${I.plus} 增加门格</button>
+                </div>`).join('') || '<div class="de-empty">暂无门储物格。冷藏室门上通常有 2-3 个格子。</div>'}
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="hint-card" style="margin-top:12px">
+        ${I.layers}
+        <div>删除分层时，该层内食材会一并移除；改名不影响已有食材的归属。</div>
+      </div>
+      <div class="hint-card" style="margin-top:8px;background:#F3F1FA;border-color:#DCD6EE;color:#5A4B78">
+        ${I.door}
+        <div>冷藏室门上通常还有 2-3 个储物格（放饮料、酱料、鸡蛋），冷冻门也有独立格位。这里可以单独建门与门格，食材也能直接拖进门格。</div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" data-act="saveFridge">保存冰箱结构</button>
+    </div>`);
+}
+
+/* ---------- 添加厨具/调料/常备 ---------- */
+function openAddKit() {
+  const kinds = [
+    { k:'cookware',  label:'厨具',   lib:TOOL_LIBRARY,    color:'#3D7EA6' },
+    { k:'seasoning', label:'调味品', lib:SEASONING_LIBRARY, color:'#8A6BA8' },
+    { k:'staple',    label:'常备食材', lib:['大米','面粉','挂面','食用油','白糖','淀粉','红豆','燕麦片','糯米','面条','玉米油','橄榄油'], color:'#A8894E' }
+  ];
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">添加厨房物品</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">选择分类 → 选择或自定义</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="segmented" id="kitKindSeg">
+        ${kinds.map((k,i) => `<button class="${i===0?'on':''}" data-act="kitKind" data-id="${k.k}">${k.label}</button>`).join('')}
+      </div>
+      <div class="field">
+        <label>常见物品</label>
+        <div class="pill-row" id="kitLib"></div>
+      </div>
+      <div class="field">
+        <label>自定义新增</label>
+        <div class="field-row">
+          <input class="input" id="kitName" placeholder="名称">
+          <input class="input" id="kitQty" placeholder="数量" style="max-width:88px">
+        </div>
+        <button class="btn block sm" style="margin-top:9px" data-act="addKitCustom">${I.plus} 添加</button>
+      </div>
+    </div>`);
+  window.__kitKinds = kinds;
+  renderKitLib(kinds[0].k);
+}
+function renderKitLib(kind) {
+  const k = window.__kitKinds.find(x => x.k === kind);
+  const lib = $('#kitLib');
+  if (!lib) return;
+  lib.innerHTML = k.lib.map(n => {
+    const owned = state.kitchen[kind].some(x => x.name === n && x.on);
+    return `<button class="fchip ${owned ? 'on' : ''}" data-act="pickKit" data-kind="${kind}" data-name="${esc(n)}" data-color="${k.color}">${esc(n)}${owned ? ' ✓' : ''}</button>`;
+  }).join('');
+}
+
+/* ---------- 周期参数配置 ---------- */
+function openCycleConfig() {
+  const cp = cycleParams();
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">盘点周期设置</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">周期 = f(家庭人数, 做饭频率)</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>家庭人数</label>
+        <div class="size-picker">
+          ${[1,2,3,4,5,6].map(n => `
+            <button class="${cp.size===n?'on':''}" data-act="setSize" data-v="${n}">${n}</button>`).join('')}
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:7px">
+          人越多消耗越快，盘点周期相应缩短（当前系数 ${HOUSEHOLD_FACTOR[cp.size-1].toFixed(2)}）
+        </div>
+      </div>
+
+      <div class="field">
+        <label>做饭频率</label>
+        <div class="freq-list">
+          ${COOK_FREQ.map(f => `
+            <button class="freq-opt ${cp.freqKey===f.k?'on':''}" data-act="setFreq" data-v="${f.k}">
+              <span class="fo-name">${esc(f.label)}</span>
+              <span class="fo-sub">${esc(f.perWeek)}</span>
+              <span class="fo-cycle">×${f.factor.toFixed(2)}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="cycle-preview">
+        <div class="cp-title">推算结果</div>
+        ${INVENTORY_KINDS.map(k => {
+          const days = computeCycleDays(k.k, cp.size, cp.freqKey);
+          const r = reminderOf(k.k);
+          return `<div class="cp-row">
+            <span>${esc(k.label)}</span>
+            <b>每 ${days} 天</b>
+            <i class="${r.daysLeft<=0?'over':''}">${daysText(r.daysLeft)}</i>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="hint-card" style="margin-top:14px">
+        ${I.flame}
+        <div>公式：<b>基准 7 天 × 人数系数 × 频率系数</b>。基准对应「1 人 / 每周 3 次」；
+        冰箱食材消耗最快故周期最短，厨具几乎不变故周期最长（上限 180 天）。</div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" data-act="close">完成</button>
+    </div>`);
+}
+
+/* ---------- 厨具图片：替换 / 移除 ---------- */
+function openKitPhoto(kind, id) {
+  const x = state.kitchen[kind].find(i => i.id === id);
+  if (!x) return;
+
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">${esc(x.name)}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">用真实图片替换默认图标</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="photo-preview">
+        ${x.img
+          ? `<img src="${x.img}" alt="${esc(x.name)}">`
+          : `<div class="photo-empty">${I.image}<span>暂无图片</span></div>`}
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label>图片来源</label>
+        <div class="photo-actions">
+          <button class="btn ghost" data-act="kitPhotoPick" data-kind="${kind}" data-id="${id}" data-src="camera">${I.camera} 拍照</button>
+          <button class="btn ghost" data-act="kitPhotoPick" data-kind="${kind}" data-id="${id}" data-src="album">${I.image} 相册</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.55">
+          真机上「拍照」调用 <code>UIImagePickerController</code>（相机），「相册」调用 <code>PhotosPicker</code>；
+          图片经 ImageIO 压缩至长边 320px 的 JPEG 后写入本地缓存，联网时上传 Supabase Storage。
+        </div>
+      </div>
+
+      ${x.img ? `
+      <div class="field">
+        <label>已上传图片</label>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.6">
+          上传时间 ${esc(x.imgAt ? fmtDate(x.imgAt) + ' ' + fmtRel(x.imgAt) : '未知')}<br>
+          大小约 ${Math.round((x.img || '').length * 0.75 / 1024)} KB（已压缩）
+        </div>
+      </div>` : ''}
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        ${x.img ? `<button class="btn ghost" data-act="kitPhotoRemove" data-kind="${kind}" data-id="${id}">${I.trash} 移除图片</button>` : '<span></span>'}
+        <button class="btn" data-act="close">完成</button>
+      </div>
+    </div>`);
+}
+
+/* ---------- 自定义菜谱 ----------
+   window.__rp 为唯一数据源，任何增删改后整体重绘，避免编辑态丢失 */
+function openAddRecipe(editId) {
+  const r = editId ? allRecipes().find(x => x.id === editId) : null;
+  window.__rp = {
+    id: r ? r.id : null,
+    editId: editId || null,
+    name: r ? r.name : '',
+    cat:  r ? r.cat  : 'dish',
+    time: r ? r.time : 20,
+    diff: r ? r.diff : '简单',
+    need:  r ? r.need.slice()  : [],
+    tools: r ? r.tools.slice() : [],
+    steps: r ? r.steps.slice() : []
+  };
+  renderRecipeSheet();
+}
+
+/* 重绘前把当前表单值收回数据源，防止输入丢失 */
+function syncRecipeForm() {
+  const rp = window.__rp;
+  if (!rp) return;
+  if ($('#rpName'))  rp.name = $('#rpName').value;
+  if ($('#rpCat'))   rp.cat  = $('#rpCat').value;
+  if ($('#rpTime'))  rp.time = Number($('#rpTime').value) || 20;
+  if ($('#rpDiff'))  rp.diff = $('#rpDiff').value;
+  $$('#rpSteps textarea').forEach((el, i) => { if (rp.steps[i] !== undefined) rp.steps[i] = el.value; });
+}
+
+function renderRecipeSheet() {
+  const rp = window.__rp;
+  const r = rp.editId ? allRecipes().find(x => x.id === rp.editId) : null;
+  const need = rp.need, tools = rp.tools, steps = rp.steps;
+
+  openSheet(`    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">${r ? '编辑菜谱' : '新增我的菜谱'}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">自定义成品与制作方式</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field-row">
+        <div class="field">
+          <label>菜品名称</label>
+          <input class="input" id="rpName" value="${esc(rp.name)}" placeholder="如：外婆的番茄面">
+        </div>
+        <div class="field" style="max-width:104px">
+          <label>分类</label>
+          <select class="input" id="rpCat">
+            <option value="dish" ${rp.cat==='dish'?'selected':''}>菜品</option>
+            <option value="soup" ${rp.cat==='soup'?'selected':''}>汤品</option>
+            <option value="dessert" ${rp.cat==='dessert'?'selected':''}>甜品</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>耗时（分钟）</label>
+          <input class="input" type="number" id="rpTime" value="${rp.time}">
+        </div>
+        <div class="field">
+          <label>难度</label>
+          <select class="input" id="rpDiff">
+            ${['简单','中等','较难'].map(d=>`<option ${rp.diff===d?'selected':''}>${d}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>所需食材（点击下方选择）</label>
+        <div class="chip-input" id="rpNeed">
+          ${need.map(n=>`<span class="ci-tag"><span class="chip-f sm" style="background:#8A8177;width:18px;height:18px;font-size:9px;border-radius:5px">${esc(n[0])}</span>${esc(n)}<button data-act="rmNeed" data-name="${esc(n)}">${I.x}</button></span>`).join('')}
+          <input id="rpNeedInput" placeholder="输入后回车添加">
+        </div>
+      </div>
+      <div class="field">
+        <label>常用食材快选</label>
+        <div class="pill-row">
+          ${FOOD_LIBRARY.slice(0,16).map(f=>`<button class="fchip" data-act="addNeed" data-name="${esc(f.name)}">${esc(f.name)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="field">
+        <label>所需厨具</label>
+        <div class="pill-row" id="rpTools">
+          ${tools.map(n=>`<span class="ci-tag" style="background:#E7EDF3;color:#41627A">${esc(n)}<button data-act="rmTool" data-name="${esc(n)}">${I.x}</button></span>`).join('')}
+          ${state.kitchen.cookware.filter(c=>c.on).map(c=>`<button class="fchip" data-act="addTool" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="field">
+        <label>制作步骤</label>
+        <div id="rpSteps">
+          ${steps.map((s,i)=>`
+            <div class="step-editor">
+              <div class="se-head"><span class="se-num">${i+1}</span><b>步骤 ${i+1}</b>
+                <button class="sheet-close" data-act="rmStep" data-i="${i}">${I.x}</button></div>
+              <textarea class="input" data-step="${i}" style="min-height:56px">${esc(s)}</textarea>
+            </div>`).join('')}
+        </div>
+        <button class="btn ghost sm" style="width:100%;margin-top:4px" data-act="addStep">${I.plus} 增加步骤</button>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" data-act="saveRecipe" data-id="${rp.editId||''}">${r ? '保存修改' : '保存菜谱'}</button>
+    </div>`);
+}
+
+/* ---------- 菜谱详情 ---------- */
+function openRecipeDetail(id) {
+  const r = allRecipes().find(x => x.id === id);
+  if (!r) return;
+  const s = scoreRecipe(r, pantryNames(), toolNames());
+  const c = RECIPE_CAT[r.cat];
+  const stCls = s.ready ? 'ok' : s.status === 'mid' ? 'mid' : 'low';
+
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">${esc(r.name)}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">${c.name} · ${r.time} 分钟 · ${esc(r.diff)}</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="detail-hero" style="background:linear-gradient(135deg, ${c.color}, ${c.color}CC)">
+        <div class="dh-icon">${esc(r.char)}</div>
+        <div class="dh-title">${esc(r.name)}</div>
+        <div class="dh-meta">
+          <span>${I.clock} ${r.time} 分钟</span>
+          <span>${I.chef} ${esc(r.diff)}</span>
+          <span>匹配度 ${s.pct}%</span>
+        </div>
+      </div>
+
+      ${s.missing.length ? `
+        <div class="net-banner offline" style="margin-bottom:14px">
+          ${I.wifioff}
+          <div>还缺 ${s.lackCount} 样${s.missing.map(m=>m.n).join('、')}。${s.missing.filter(m=>m.sub).map(m=>m.sub).length ? '可考虑替代：' + s.missing.filter(m=>m.sub).map(m=>m.sub).join('、') : ''}</div>
+        </div>` : `
+        <div class="net-banner online" style="margin-bottom:14px">${I.check}<div>食材与厨具齐全，现在就可以开做</div></div>`}
+
+      <div class="dh-sec">
+        <h3>所需食材 <span class="n">${s.have.length}/${r.need.length} 已有</span></h3>
+        <div class="card" style="padding:4px 13px">
+          ${r.need.map(n=>{
+            const has = pantryNames().has(n);
+            const lib = FOOD_LIBRARY.find(f=>f.name===n);
+            const color = has ? (lib?CAT[lib.cat].color:'#8A8177') : '#C9C2B8';
+            return `<div class="ing-row">
+              <span class="chip-f sm" style="background:${color}">${esc(n[0])}</span>
+              <span class="ing-name" style="${has?'':'color:var(--muted)'}">${esc(n)}</span>
+              ${has ? '<span class="row-tag ok">已有</span>' : '<span class="row-tag bad">缺少</span>'}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      ${r.tools && r.tools.length ? `
+      <div class="dh-sec">
+        <h3>所需厨具 <span class="n">${s.tHave.length}/${r.tools.length} 已有</span></h3>
+        <div class="card" style="padding:4px 13px">
+          ${r.tools.map(t=>{
+            const has = toolNames().has(t);
+            return `<div class="ing-row">
+              <span class="chip-f sm" style="background:${has?'#3D7EA6':'#C9C2B8'}">${esc(t[0])}</span>
+              <span class="ing-name" style="${has?'':'color:var(--muted)'}">${esc(t)}</span>
+              ${has ? '<span class="row-tag ok">已有</span>' : '<span class="row-tag bad">缺少</span>'}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>` : ''}
+
+      <div class="dh-sec">
+        <h3>制作步骤 <span class="n">${r.steps.length} 步</span></h3>
+        <div class="step-list">
+          ${r.steps.map((st,i)=>`
+            <div class="step-item"><span class="sn">${i+1}</span><div class="st">${esc(st)}</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        ${r.custom ? `<button class="btn ghost" data-act="editRecipe" data-id="${r.id}">${I.edit} 编辑</button>` : ''}
+        <button class="btn" data-act="startCooking" data-id="${r.id}">${I.chef} 开始做菜</button>
+      </div>
+    </div>`);
+}
+
+/* ============================================================
+   事件绑定
+   ============================================================ */
+function bindEvents() {
+  /* Tab / 导航 */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-act]');
+    if (!t) return;
+    const act = t.dataset.act;
+
+    switch (act) {
+      case 'tab':        state.tab = t.dataset.id; render(); break;
+      case 'close':      closeSheet(); break;
+      case 'recTab':     state.recTab = t.dataset.id; render(); break;
+      case 'kitTab':     state.kitTab = t.dataset.id; render(); break;
+      case 'goDiscover': state.tab = 'discover'; render(); break;
+      case 'goFridge':   state.tab = 'fridge'; render(); break;
+      case 'myRecipes':  state.tab = 'discover'; state.recTab = 'all'; render();
+                         toast('在发现页点击右上角 ＋ 可新增自定义菜谱'); break;
+
+      /* 冰箱 */
+      case 'model':      openModelChoice(); break;
+      case 'camera':     openCamera(); break;
+      case 'openCamera': openCamera(); break;
+      case 'openManual': openManualModel(); break;
+      case 'doScan':     doScan(); break;
+      case 'itemMenu':   openItemMenu(t.dataset.id); break;
+      case 'addToShelf': openAddItem(t.dataset.id); break;
+
+      case 'saveItem': {
+        const it = state.items.find(x => x.id === t.dataset.id);
+        if (it) {
+          it.qty = Number($('#qtyInput').value) || 0;
+          it.unit = $('#unitInput').value;
+          it.expire = Number($('#expInput').value);
+          track('edit', `修改「${it.name}」信息`);
+          closeSheet(); render(); toast('已保存');
+        }
+        break;
+      }
+      case 'delItem': {
+        const it = state.items.find(x => x.id === t.dataset.id);
+        if (it) { track('del', `删除「${it.name}」`); state.items = state.items.filter(x => x.id !== it.id); closeSheet(); render(); toast('已删除'); }
+        break;
+      }
+      case 'moveItem': {
+        const it = state.items.find(x => x.id === t.dataset.id);
+        if (it) {
+          const from = shelfName(it.shelf);
+          it.shelf = t.dataset.shelf;
+          track('move', `「${it.name}」从 ${from} 移到 ${shelfName(it.shelf)}`);
+          closeSheet(); render(); toast(`已移到 ${shelfName(it.shelf)}`);
+        }
+        break;
+      }
+      case 'pickFood': {
+        const shelf = openAddItem._shelf || state.fridge.compartments[0].shelves[0].id;
+        addFood(t.dataset.name, t.dataset.char, t.dataset.cat, shelf, 1, true);
+        break;
+      }
+      case 'customFood': {
+        const nm = $('#newFood').value.trim();
+        if (!nm) { toast('请输入食材名称'); break; }
+        const qty = Number($('#newQty').value) || 1;
+        const lib = FOOD_LIBRARY.find(f => f.name === nm);
+        $('#newFood').value = ''; $('#newQty').value = '';
+        addFood(nm, nm[0], lib ? lib.cat : 'other', t.dataset.shelf, qty, true);
+        break;
+      }
+
+      /* 建模 */
+      case 'addComp': {
+        state.fridge.compartments.push({
+          id: uid('comp_'), name: '新分区', type: 'fridge', temp: '2~6°C',
+          shelves: [{ id: uid('sh_'), name: '第一层', note: '' }]
+        });
+        openManualModel(); break;
+      }
+      case 'delComp': {
+        state.fridge.compartments.splice(Number(t.dataset.ci), 1);
+        openManualModel(); break;
+      }
+      case 'addShelf': {
+        const ci = Number(t.dataset.ci);
+        state.fridge.compartments[ci].shelves.push({ id: uid('sh_'), name: `第${state.fridge.compartments[ci].shelves.length+1}层`, note: '' });
+        openManualModel(); break;
+      }
+      case 'delShelf': {
+        const ci = Number(t.dataset.ci), si = Number(t.dataset.si);
+        const sh = state.fridge.compartments[ci].shelves[si];
+        state.items = state.items.filter(i => i.shelf !== sh.id);
+        state.fridge.compartments[ci].shelves.splice(si, 1);
+        openManualModel(); break;
+      }
+      case 'addDoor': {
+        const ci = Number(t.dataset.ci);
+        const c = state.fridge.compartments[ci];
+        if (!c.doors) c.doors = [];
+        c.doors.push({
+          id: uid('door_'),
+          name: c.type === 'freezer' ? '冷冻门' : '冷藏门',
+          shelves: [{ id: uid('dsh_'), name: '上门格', note: '' }]
+        });
+        openManualModel(); break;
+      }
+      case 'delDoor': {
+        const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
+        const c = state.fridge.compartments[ci];
+        const d = c.doors[di];
+        /* 门格内的食材一并移除 */
+        const ids = (d.shelves || []).map(sh => sh.id);
+        state.items = state.items.filter(i => !ids.includes(i.shelf));
+        c.doors.splice(di, 1);
+        openManualModel(); break;
+      }
+      case 'addDoorShelf': {
+        const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
+        const d = state.fridge.compartments[ci].doors[di];
+        d.shelves.push({ id: uid('dsh_'), name: `第${d.shelves.length+1}格`, note: '' });
+        openManualModel(); break;
+      }
+      case 'delDoorShelf': {
+        const ci = Number(t.dataset.ci), di = Number(t.dataset.di), si = Number(t.dataset.si);
+        const d = state.fridge.compartments[ci].doors[di];
+        const sh = d.shelves[si];
+        state.items = state.items.filter(i => i.shelf !== sh.id);
+        d.shelves.splice(si, 1);
+        openManualModel(); break;
+      }
+      case 'saveFridge': {
+        const nm = $('#fridgeName').value.trim();
+        if (nm) state.fridge.name = nm;
+        track('model', '更新冰箱空间结构');
+        closeSheet(); render(); toast('冰箱结构已保存');
+        break;
+      }
+
+      /* 检测结果 */
+      case 'toggleDetect': {
+        const idx = Number(t.dataset.id);
+        window.__detectSel[idx] = !window.__detectSel[idx];
+        t.querySelector('.row-check').classList.toggle('on', window.__detectSel[idx]);
+        break;
+      }
+      case 'confirmDetect': {
+        const foods = window.__detectedFoods || [];
+        let added = 0, merged = 0;
+        foods.forEach((f, i) => {
+          if (!window.__detectSel[i]) return;
+          const exist = state.items.find(x => x.name === f.name && x.shelf === f.shelf);
+          if (exist) {
+            /* 已有则累加数量，并刷新保鲜期 */
+            exist.qty = (exist.qty || 0) + 1;
+            exist.expire = Math.max(exist.expire, 5);
+            merged++;
+          } else {
+            state.items.push({
+              id: uid('i'), name: f.name, char: f.char, cat: f.cat,
+              qty: 1, unit: '份', shelf: f.shelf, expire: 7
+            });
+            added++;
+          }
+        });
+        track('import', `拍照识别入库 ${added} 件、合并 ${merged} 件`);
+        closeSheet(); render();
+        toast(added ? `已入库 ${added} 件${merged ? '，合并 ' + merged + ' 件' : ''}` : `已合并 ${merged} 件已有食材`);
+        break;
+      }
+
+      /* 厨房 */
+      case 'toggleKit': {
+        const list = state.kitchen[t.dataset.kind];
+        const x = list.find(i => i.id === t.dataset.id);
+        if (x) { x.on = !x.on; track('kit', `${x.on ? '拥有' : '移除'}${x.name}`); render(); }
+        break;
+      }
+      case 'addKit':    openAddKit(); break;
+      case 'kitKind': {
+        $$('#kitKindSeg button').forEach(b => b.classList.toggle('on', b.dataset.id === t.dataset.id));
+        renderKitLib(t.dataset.id);
+        break;
+      }
+      case 'pickKit': {
+        const list = state.kitchen[t.dataset.kind];
+        if (list.some(x => x.name === t.dataset.name && x.on)) { toast('已拥有该物品'); break; }
+        list.push({ id: uid('k'), name: t.dataset.name, char: t.dataset.name[0], on: true });
+        track('kit', `添加${t.dataset.name}`);
+        renderKitLib(t.dataset.kind);
+        render();
+        toast(`已添加 ${t.dataset.name}`);
+        break;
+      }
+      case 'addKitCustom': {
+        const nm = $('#kitName').value.trim();
+        if (!nm) { toast('请输入名称'); break; }
+        const kind = $$('#kitKindSeg button').find(b => b.classList.contains('on')).dataset.id;
+        const qty = $('#kitQty').value.trim();
+        state.kitchen[kind].push({ id: uid('k'), name: nm, char: nm[0], on: true, qty: qty || '' });
+        track('kit', `添加${nm}`);
+        $('#kitName').value = ''; $('#kitQty').value = '';
+        renderKitLib(kind); render();
+        toast(`已添加 ${nm}`);
+        break;
+      }
+
+      /* 菜谱 */
+      case 'addRecipe':  openAddRecipe(); break;
+      case 'editRecipe': openAddRecipe(t.dataset.id); break;
+      case 'recipeDetail': openRecipeDetail(t.dataset.id); break;
+      case 'addNeed': {
+        syncRecipeForm();
+        if (!window.__rp.need.includes(t.dataset.name)) window.__rp.need.push(t.dataset.name);
+        renderRecipeSheet(); break;
+      }
+      case 'rmNeed': {
+        syncRecipeForm();
+        window.__rp.need = window.__rp.need.filter(x => x !== t.dataset.name);
+        renderRecipeSheet(); break;
+      }
+      case 'addTool': {
+        syncRecipeForm();
+        if (!window.__rp.tools.includes(t.dataset.name)) window.__rp.tools.push(t.dataset.name);
+        renderRecipeSheet(); break;
+      }
+      case 'rmTool': {
+        syncRecipeForm();
+        window.__rp.tools = window.__rp.tools.filter(x => x !== t.dataset.name);
+        renderRecipeSheet(); break;
+      }
+      case 'addStep': {
+        syncRecipeForm();
+        window.__rp.steps.push('');
+        renderRecipeSheet(); break;
+      }
+      case 'rmStep': {
+        syncRecipeForm();
+        window.__rp.steps.splice(Number(t.dataset.i), 1);
+        renderRecipeSheet(); break;
+      }
+      case 'saveRecipe': {
+        syncRecipeForm();
+        const rp = window.__rp;
+        const name = (rp.name || '').trim();
+        if (!name) { toast('请填写菜品名称'); break; }
+        const steps = rp.steps.map(s => String(s).trim()).filter(Boolean);
+        const need = [...new Set(rp.need)];
+        const data = {
+          id: rp.editId || uid('r'), name,
+          cat: rp.cat, char: name[0],
+          time: rp.time, diff: rp.diff,
+          need, tools: [...new Set(rp.tools)], steps,
+          custom: true
+        };
+        if (rp.editId) {
+          const i = state.customRecipes.findIndex(x => x.id === rp.editId);
+          if (i >= 0) state.customRecipes[i] = data;
+          else state.recipes.push(data);
+        } else {
+          state.customRecipes.push(data);
+        }
+        track('recipe', `保存自定义菜谱「${name}」`);
+        closeSheet();
+        state.tab = 'discover'; state.recTab = 'all'; render();
+        toast(`已保存「${name}」`);
+        break;
+      }
+      case 'startCooking': {
+        const r = allRecipes().find(x => x.id === t.dataset.id);
+        const s = scoreRecipe(r, pantryNames(), toolNames());
+        closeSheet();
+        toast(s.ready ? '食材齐备，开火！' : `还缺 ${s.lackCount} 样，先补齐再开火`);
+        break;
+      }
+
+      /* ---------- 厨具真实图片 ---------- */
+      case 'kitPhoto': {
+        /* 阻止冒泡到卡片的 toggleKit */
+        openKitPhoto(t.dataset.kind, t.dataset.id);
+        break;
+      }
+      case 'kitPhotoPick': {
+        const kind = t.dataset.kind, id = t.dataset.id;
+        const x = state.kitchen[kind].find(i => i.id === id);
+        if (!x) break;
+        pickImageFile(async file => {
+          try {
+            const thumb = await readImageAsThumb(file, 320);
+            x.img = thumb;
+            x.imgAt = Date.now();
+            track('kit', `更新「${x.name}」的实物图片`);
+            closeSheet(); render();
+            toast(`已为「${x.name}」换上真实图片`);
+          } catch (e) {
+            toast('图片读取失败，请换一张试试');
+          }
+        });
+        break;
+      }
+      case 'kitPhotoRemove': {
+        const kind = t.dataset.kind, id = t.dataset.id;
+        const x = state.kitchen[kind].find(i => i.id === id);
+        if (x) {
+          delete x.img; delete x.imgAt;
+          track('kit', `移除「${x.name}」的图片`);
+          closeSheet(); render();
+          toast('已移除图片，恢复默认图标');
+        }
+        break;
+      }
+
+      /* ---------- 周期盘点提醒 ---------- */
+      case 'openCheckin': {
+        /* 未指定分类时，按当前所在页推断默认盘点对象 */
+        const k = t.dataset.kind || (state.tab === 'fridge' ? 'fridge'
+                   : state.tab === 'kitchen' ? 'cookware'
+                   : (pendingReminders()[0] ? pendingReminders()[0].kind : 'fridge'));
+        openCheckin(k);
+        break;
+      }
+      case 'checkinKind': {
+        openCheckin(t.dataset.id);
+        break;
+      }
+      case 'quickConfirm': {
+        const kind = t.dataset.kind;
+        const def = INVENTORY_KINDS.find(k => k.k === kind);
+        confirmNoChange(kind);
+        closeSheet(); render();
+        toast(`已确认${def.label}无更新，下次 ${fmtDate(reminderOf(kind).nextAt)} 再提醒`);
+        break;
+      }
+      case 'saveCheckin': {
+        const kind = t.dataset.kind;
+        /* 收集被划掉（划掉 = 不在了）的条目 */
+        const off = $$('#checkinList .ci-row[data-ci-state="off"]').map(el => el.dataset.ciId);
+        let removed = 0;
+        if (kind === 'fridge') {
+          const before = state.items.length;
+          state.items = state.items.filter(i => !off.includes(i.id));
+          removed = before - state.items.length;
+        } else {
+          const list = state.kitchen[kind] || [];
+          list.forEach(x => {
+            if (off.includes(x.id)) { x.on = false; removed++; }
+          });
+        }
+        completeCheckin(kind);
+        closeSheet(); render();
+        const def = INVENTORY_KINDS.find(k => k.k === kind);
+        toast(removed
+          ? `已移除 ${removed} 项，其余${def.label}已确认，下次 ${fmtDate(reminderOf(kind).nextAt)} 提醒`
+          : `${def.label}已确认无更新，下次 ${fmtDate(reminderOf(kind).nextAt)} 提醒`);
+        break;
+      }
+      case 'openCycleCfg': {
+        openCycleConfig();
+        break;
+      }
+      case 'setSize': {
+        state.household.size = Number(t.dataset.v);
+        track('cfg', `家庭人数改为 ${state.household.size} 人`);
+        openCycleConfig(); render();
+        break;
+      }
+      case 'setFreq': {
+        state.household.freq = t.dataset.v;
+        const f = COOK_FREQ.find(x => x.k === t.dataset.v);
+        track('cfg', `做饭频率改为 ${f.label}`);
+        openCycleConfig(); render();
+        break;
+      }
+
+      /* 我的 */
+      case 'toggleNet': {
+        state.online = !state.online;
+        if (state.online && state.syncQueue.length) {
+          const n = state.syncQueue.length;
+          state.lastSync = '刚刚';
+          state.syncQueue = [];
+          render();
+          toast(`已恢复联网，${n} 项变更同步完成`);
+        } else {
+          render();
+          toast(state.online ? '已开启联网模式' : '已切换到离线模式');
+        }
+        break;
+      }
+      case 'sync': {
+        const n = state.syncQueue.length;
+        state.lastSync = '刚刚';
+        state.syncQueue = [];
+        render(); toast(`已同步 ${n} 项变更`);
+        break;
+      }
+      case 'exportData': {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'kitchenmate-data.json';
+        a.click();
+        toast('数据已导出');
+        break;
+      }
+      case 'resetAll': {
+        state = seedState(); render(); toast('已重置'); break;
+      }
+      case 'help': toast('交互原型 v0.1 · 由移动应用开发专家生成'); break;
+    }
+  });
+
+  /* 输入类事件 */
+  document.addEventListener('input', e => {
+    const t = e.target;
+    const rp = window.__rp;
+
+    /* 菜谱表单：实时写入数据源 */
+    if (rp) {
+      if (t.id === 'rpName') rp.name = t.value;
+      if (t.id === 'rpCat')  rp.cat  = t.value;
+      if (t.id === 'rpTime') rp.time = Number(t.value) || 20;
+      if (t.id === 'rpDiff') rp.diff = t.value;
+      if (t.dataset.step !== undefined) rp.steps[Number(t.dataset.step)] = t.value;
+    }
+
+    if (t.id === 'rpNeedInput' && t.value.includes(',')) {
+      const parts = t.value.split(',').map(s=>s.trim()).filter(Boolean);
+      if (rp) rp.need = [...new Set(rp.need.concat(parts))];
+      t.value = '';
+      renderRecipeSheet();
+    }
+    if (t.dataset.act === 'renameComp') {
+      const c = state.fridge.compartments[Number(t.dataset.ci)];
+      if (c) c[t.dataset.field] = t.value;
+      if (t.dataset.field === 'type') c.temp = t.value === 'freezer' ? '-18°C' : '2~6°C';
+    }
+    if (t.dataset.act === 'renameShelf') {
+      const c = state.fridge.compartments[Number(t.dataset.ci)];
+      if (c && c.shelves[Number(t.dataset.si)]) c.shelves[Number(t.dataset.si)][t.dataset.field] = t.value;
+    }
+    if (t.dataset.act === 'renameDoor') {
+      const c = state.fridge.compartments[Number(t.dataset.ci)];
+      if (c && c.doors && c.doors[Number(t.dataset.di)]) c.doors[Number(t.dataset.di)][t.dataset.field] = t.value;
+    }
+    if (t.dataset.act === 'renameDoorShelf') {
+      const c = state.fridge.compartments[Number(t.dataset.ci)];
+      const d = c && c.doors && c.doors[Number(t.dataset.di)];
+      if (d && d.shelves[Number(t.dataset.si)]) d.shelves[Number(t.dataset.si)][t.dataset.field] = t.value;
+    }
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target;
+    const rp = window.__rp;
+    if (rp && t.id === 'rpCat') rp.cat = t.value;
+    if (rp && t.id === 'rpDiff') rp.diff = t.value;
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'rpNeedInput') {
+      const v = e.target.value.trim();
+      if (v) {
+        syncRecipeForm();
+        window.__rp.need = [...new Set(window.__rp.need.concat([v]))];
+        e.target.value = '';
+        renderRecipeSheet();
+      }
+    }
+    if (e.key === 'Enter' && e.target.id === 'foodSearch') {
+      const v = e.target.value.trim();
+      if (v) {
+        const lib = FOOD_LIBRARY.find(f => f.name === v);
+        addFood(v, v[0], lib ? lib.cat : 'other', openAddItem._shelf || state.fridge.compartments[0].shelves[0].id);
+      }
+    }
+  });
+
+  /* 搜索过滤 */
+  document.addEventListener('input', e => {
+    if (e.target.id === 'foodSearch') {
+      const q = e.target.value.trim();
+      $$('#foodGrid .gitem').forEach(el => {
+        el.style.display = !q || el.dataset.name.includes(q) ? '' : 'none';
+      });
+    }
+  });
+
+  /* 拖拽：跨层移动食材 */
+  let dragId = null;
+  document.addEventListener('dragstart', e => {
+    const it = e.target.closest('[data-item]');
+    if (!it) return;
+    dragId = it.dataset.item;
+    it.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', dragId); } catch (err) {}
+  });
+  document.addEventListener('dragend', e => {
+    const it = e.target.closest('[data-item]');
+    if (it) it.classList.remove('dragging');
+    $$('.shelf').forEach(s => s.classList.remove('drop-target'));
+    dragId = null;
+  });
+  document.addEventListener('dragover', e => {
+    const sh = e.target.closest('.shelf');
+    if (!sh || !dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    sh.classList.add('drop-target');
+  });
+  document.addEventListener('dragleave', e => {
+    const sh = e.target.closest('.shelf');
+    if (sh && !sh.contains(e.relatedTarget)) sh.classList.remove('drop-target');
+  });
+  document.addEventListener('drop', e => {
+    const sh = e.target.closest('.shelf');
+    if (!sh || !dragId) return;
+    e.preventDefault();
+    sh.classList.remove('drop-target');
+    const it = state.items.find(x => x.id === dragId);
+    if (it && it.shelf !== sh.dataset.shelf) {
+      const from = shelfName(it.shelf);
+      it.shelf = sh.dataset.shelf;
+      track('move', `「${it.name}」从 ${from} 移到 ${shelfName(it.shelf)}`);
+      render();
+      toast(`「${it.name}」已移到 ${shelfName(it.shelf)}`);
+    }
+    dragId = null;
+  });
+
+  /* 盘点行：点击切换「在 / 不在」 */
+  document.addEventListener('click', e => {
+    const row = e.target.closest('.ci-row');
+    if (!row) return;
+    if (e.target.closest('[data-act]')) return;   /* 不干扰按钮 */
+    const on = row.dataset.ciState === 'on';
+    row.dataset.ciState = on ? 'off' : 'on';
+    const ck = row.querySelector('.row-check');
+    if (ck) ck.classList.toggle('on', !on);
+    const st = row.querySelector('.ci-state');
+    if (st) {
+      st.textContent = on ? '没了' : '在';
+      st.classList.toggle('off', on);
+    }
+    row.classList.toggle('is-off', on);
+  });
+
+  /* 点击空白关闭弹窗 */
+  $('#overlay').addEventListener('click', e => {
+    if (e.target.id === 'overlay') closeSheet();
+  });
+}
+
+/* 新增食材辅助（保持弹窗打开，支持连续添加） */
+function addFood(name, char, cat, shelf, qty, keepOpen) {
+  if (!shelf) shelf = state.fridge.compartments[0].shelves[0].id;
+  const exist = state.items.find(x => x.name === name && x.shelf === shelf);
+  if (exist) {
+    exist.qty = (exist.qty || 0) + (qty || 1);
+  } else {
+    state.items.push({
+      id: uid('i'), name, char: char || name[0], cat: cat || 'other',
+      qty: qty || 1, unit: '份', shelf, expire: 7
+    });
+  }
+  track('add', `添加「${name}」到 ${shelfName(shelf)}`);
+  if (keepOpen) {
+    render();
+    toast(`已添加「${name}」到 ${shelfName(shelf)}`);
+  } else {
+    closeSheet(); render();
+    toast(`已添加「${name}」`);
+  }
+}
+
+/* ============================================================
+   启动
+   ============================================================ */
+function boot() {
+  bindEvents();
+  render();
+
+  const tick = () => {
+    const d = new Date();
+    $('#sbTime').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+  };
+  tick(); setInterval(tick, 30000);
+
+  $('#resetDemo').addEventListener('click', () => {
+    state = seedState(); save(); render();
+    document.querySelector('#resetDemo').textContent = '已重置 ✓';
+    setTimeout(() => document.querySelector('#resetDemo').textContent = '重置演示数据', 1600);
+  });
+
+  /* 首次进入给个提示 */
+  setTimeout(() => toast('试试把「鸡蛋」移走，看推荐如何变化'), 700);
+}
+
+document.addEventListener('DOMContentLoaded', boot);
