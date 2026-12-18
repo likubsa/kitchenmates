@@ -76,8 +76,9 @@ final class KitchenStore {
     private(set) var kitchenItems: [KitchenItem] = []
     private(set) var recipes: [Recipe] = []
     private(set) var compartments: [FridgeCompartment] = []
-    /// 家庭画像（人数 + 做饭频率），单例记录
-    private(set) var household: HouseholdProfile
+    /// 家庭画像（人数 + 做饭频率），单例记录。
+    /// 给默认值使所有存储属性在 init 调用 reload() 前完成初始化，真实值随后由 reload() 载入。
+    private(set) var household: HouseholdProfile = HouseholdProfile()
     /// 各类物品的盘点记录
     private(set) var checkins: [InventoryKind: InventoryCheckin] = [:]
 
