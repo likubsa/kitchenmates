@@ -395,6 +395,8 @@ body {
 .shelf.door-shelf .fitem { position:relative; }
 .shelf.door-shelf .fitem .chip-f.sm { width:21px; height:21px; font-size:10px; border-radius:6px; }
 .shelf.door-shelf .fitem .warn { top:2px; right:3px; }
+/* 门格是紧凑竖排瓶罐：删除×隐藏，点卡片走二级菜单删除，避免挤压 */
+.shelf.door-shelf .fitem-del { display:none; }
 
 /* 门格内的显式添加按钮 */
 .shelf.door-shelf .shelf-label { justify-content:flex-start; }
