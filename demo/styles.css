@@ -1465,24 +1465,26 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
   border:0; background:transparent; color:inherit; border-radius:8px 8px 0 0;
 }
 .ext-main:active { background:rgba(255,255,255,.6); }
+/* 左右门：门格在一行内均分，一格一个，不再上下堆叠浪费空间 */
 .ext-bins {
-  display:flex; flex-direction:column; gap:4px; padding:7px 8px 8px;
+  display:flex; flex-direction:row; flex-wrap:nowrap; gap:4px; padding:6px 7px 7px;
   border-top:1px solid rgba(120,140,155,.20); background:rgba(255,255,255,.55);
   border-radius:0 0 7px 7px;
 }
 .ext-bin {
-  width:100%; display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:7px;
+  flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; gap:4px;
+  padding:5px 4px; border-radius:7px;
   border:1px solid #C8D7E1; background:#F8FBFD; color:#4A6B80;
-  font-family:inherit; font-size:10.5px; font-weight:600; cursor:pointer; text-align:left;
+  font-family:inherit; font-size:10px; font-weight:600; cursor:pointer; text-align:center;
 }
 .ext-bin:active { background:#E9F2F8; }
 .ext-bin.dr { border-color:#DFCCC8; background:#FDF8F7; color:#8F5A52; }
 .ext-bin.hinge-r { border-right-width:2px; border-right-color:#B46356; }
 .eb-ico { display:inline-flex; flex:none; }
-.eb-ico svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2; }
+.eb-ico svg { width:11px; height:11px; stroke:currentColor; fill:none; stroke-width:2; }
 .eb-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .eb-count {
-  flex:none; padding:1px 6px; border-radius:8px; background:#7E96A6; color:#fff; font-size:9.5px;
+  flex:none; padding:1px 5px; border-radius:8px; background:#7E96A6; color:#fff; font-size:9px;
 }
 .eb-count.zero { background:#E7EAE8; color:#8A9490; }
 .ext-door.is-open .ext-bins { background:rgba(255,243,236,.8); }

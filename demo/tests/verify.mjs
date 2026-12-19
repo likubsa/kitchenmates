@@ -103,8 +103,8 @@ try {
     await page.click('.comp-back');
     await page.waitForTimeout(180);
   }
-  check('外观上直接画出门格按钮',
-    (await page.locator('.ext-bin').count()) >= 4);
+  check('外观上一扇门只显示一个门格入口',
+    (await page.locator('.ext-bin').count()) === 2);
   check('「只打开这一层」提示胶囊已移除',
     (await page.locator('.ext-open-hint').count()) === 0);
   check('样式与食材汇总已上移到页头',

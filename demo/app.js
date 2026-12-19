@@ -604,17 +604,19 @@ function renderFridgeExterior() {
       return slot && slot.comp.id === c.id;
     }).length;
     const type = compTypeOf(c.type);
-    /* 外观上直接画出每扇门的门格，点某一格单独查看，不必先开间室再找门 */
-    const bins = (c.doors || []).flatMap((d, di) => (d.shelves || []).map((sh, si) => ({
-      d, di, sh, si, n: state.items.filter(i => i.shelf === sh.id).length
-    })));
-    const binsHTML = bins.map(b => `
-      <button class="ext-bin ${b.d.side === 'left' ? 'dl' : b.d.side === 'right' ? 'dr' : ''} ${b.d.hinge === 'right' ? 'hinge-r' : ''}"
-        data-act="openBinPage" data-ci="${ci}" data-di="${b.di}" data-si="${b.si}"
-        title="打开${esc(b.sh.name)}（${b.n} 件）">
-        <span class="eb-ico">${I.door}</span><span class="eb-name">${esc(b.sh.name)}</span>
-        <span class="eb-count ${b.n ? '' : 'zero'}">${b.n ? b.n + ' 件' : '空'}</span>
-      </button>`).join('');
+    /* 外观上一扇门只留一格：左右门横向并排，点开二级页再看门内各格 */
+    const binsHTML = (c.doors || []).filter(d => (d.shelves || []).length).map((d) => {
+      const di = c.doors.indexOf(d);
+      const n = (d.shelves || []).reduce((sum, sh) =>
+        sum + state.items.filter(i => i.shelf === sh.id).length, 0);
+      return `
+      <button class="ext-bin ${d.side === 'left' ? 'dl' : d.side === 'right' ? 'dr' : ''} ${d.hinge === 'right' ? 'hinge-r' : ''}"
+        data-act="openBinPage" data-ci="${ci}" data-di="${di}" data-si="0"
+        title="打开${esc(d.name)}（${(d.shelves || []).length} 格 / ${n} 件）">
+        <span class="eb-ico">${I.door}</span><span class="eb-name">${esc(d.name)}</span>
+        <span class="eb-count ${n ? '' : 'zero'}">${n ? n + ' 件' : '空'}</span>
+      </button>`;
+    }).join('');
     return `<div class="ext-door ext-type-${esc(c.type)} ${ui.openComp === c.id ? 'is-open' : ''}">
       <button class="ext-main" data-act="openFridge" data-ci="${ci}" title="打开${esc(c.name)}">
         <span class="ext-door-name">${esc(c.name)}</span>
