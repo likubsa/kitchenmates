@@ -1436,3 +1436,85 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
 .cs-edit label { flex:1; font-size:10px; color:var(--muted); display:flex; align-items:center; gap:5px; }
 .cs-edit .input { flex:1; min-width:0; padding:6px 8px; font-size:12px; }
 .cs-note { margin-top:7px; font-size:10.5px; line-height:1.5; color:#6E8798; }
+
+/* ==================== 第十轮：页头精简 / 外观门格 / 示意图 ==================== */
+.fridge-heading { min-width:0; }
+.fridge-summary {
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:4px;
+  font-size:10.5px; color:#5A7789; font-weight:600;
+}
+.fridge-summary > span { white-space:nowrap; }
+.fridge-summary b { color:#B4512C; }
+.fridge-top { align-items:flex-start; }
+.fridge-top .fridge-style-tag { height:22px; font-size:10px; padding:2px 7px; }
+
+/* 外观：门格直接画在门上 */
+.ext-door {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:stretch;
+  padding:0; gap:0; cursor:default; min-height:96px;
+}
+.ext-main {
+  flex:1; display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+  gap:3px; padding:10px 22px; text-align:left; font-family:inherit; cursor:pointer;
+  border:0; background:transparent; color:inherit; border-radius:8px 8px 0 0;
+}
+.ext-main:active { background:rgba(255,255,255,.6); }
+.ext-bins {
+  display:flex; flex-wrap:wrap; gap:4px; padding:6px 7px 7px;
+  border-top:1px dashed #D8D2C6; background:rgba(255,255,255,.45);
+  border-radius:0 0 7px 7px;
+}
+.ext-bin {
+  display:inline-flex; align-items:center; gap:3px; padding:4px 6px; border-radius:6px;
+  border:1px solid #C8D7E1; background:#F8FBFD; color:#4A6B80;
+  font-family:inherit; font-size:9.5px; font-weight:700; cursor:pointer;
+}
+.ext-bin:active { background:#E9F2F8; }
+.ext-bin.dr { border-color:#DFCCC8; background:#FDF8F7; color:#8F5A52; }
+.ext-bin.hinge-r { border-right-width:2px; border-right-color:#B46356; }
+.ext-bin svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2; }
+.ext-bin b {
+  min-width:14px; height:14px; padding:0 3px; border-radius:7px; background:#7E96A6; color:#fff;
+  font-size:9px; display:grid; place-items:center;
+}
+.ext-door.is-open .ext-bins { background:rgba(255,243,236,.8); }
+
+/* 间室标题行：返回按钮放在标题右侧 */
+.comp-head { gap:6px; }
+.comp-name {
+  border:0; padding:0; background:transparent; color:#5A7789; font-family:inherit;
+  font-size:10.5px; font-weight:700; letter-spacing:.7px; cursor:pointer;
+}
+.comp-back {
+  display:inline-flex; align-items:center; gap:2px; padding:3px 7px; border-radius:7px;
+  border:1px solid #C3D3DE; background:rgba(255,255,255,.85); color:#5A7789;
+  font-family:inherit; font-size:10px; font-weight:700; cursor:pointer;
+}
+.comp-back svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2.4; transform:rotate(180deg); }
+.comp-head .cnt { margin-left:auto; }
+.focus-tag {
+  margin-left:auto; padding:1px 5px; border-radius:6px; background:#FFF0E6; color:#B4512C; font-size:9px;
+}
+.door-shelf.focus { border-color:var(--accent); box-shadow:0 0 0 2px rgba(221,98,56,.12); }
+
+/* 样式示意图 + 自定义 */
+.style-diagram {
+  margin-top:10px; padding:8px; border-radius:12px; border:1px solid var(--line,#e8e2d8);
+  background:linear-gradient(180deg,#FCFBF8,#F4F2ED);
+}
+.style-diagram svg { width:100%; height:auto; display:block; }
+.diagram-cap { margin-top:2px; text-align:center; font-size:9.5px; color:#9A8D7C; }
+.diagram-empty { padding:24px 10px; text-align:center; font-size:12px; color:var(--muted); }
+.so-custom {
+  border-style:dashed !important; border-width:2px !important;
+  background:repeating-linear-gradient(45deg,#F6F3ED,#F6F3ED 4px,#EDE8DE 4px,#EDE8DE 8px) !important;
+}
+
+/* 全部删完后的空冰箱状态 */
+.fridge-empty {
+  padding:26px 16px; border:1px dashed #CFC7B9; border-radius:14px; background:#FBFAF7;
+  display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
+}
+.fridge-empty > svg { width:30px; height:30px; stroke:#9A8D7C; fill:none; stroke-width:1.6; }
+.fe-title { font-size:14px; font-weight:800; color:var(--ink); margin-top:4px; }
+.fe-sub { font-size:11px; color:var(--muted); line-height:1.5; margin-bottom:10px; }

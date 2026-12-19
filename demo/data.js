@@ -35,7 +35,7 @@ const RECIPE_CAT = {
 /* 第八轮：按 GB/T 8059 与主流机型补齐 7 种门型 */
 const FRIDGE_STYLES = [
   { k: 'single',      label: '单开门',      doors: '一扇主门',     hint: '多为纯冷藏，顶部带小冷冻仓' },
-  { k: 'double',      label: '上下双门',    doors: '上冷藏下冷冻', hint: '最常见的 200~400L 机型' },
+  { k: 'double',      label: '上1门下1门',  doors: '上冷藏下冷冻', hint: '最常见的 200~400L 机型' },
   { k: 'three',       label: '三门',        doors: '上中下三扇',   hint: '中门是变温室 / 软冷冻（用户说的“中间那层”）' },
   { k: 'side-by-side',label: '对开门',      doors: '左右两扇',     hint: '左冷冻、右冷藏，中间有竖梁' },
   { k: 'four',        label: '十字四门',    doors: '上左右下左右', hint: '上部对开通透冷藏 + 下部六抽屉冷冻' },

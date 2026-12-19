@@ -61,6 +61,8 @@ let state = load() || seedState();
    - doorPage  门格二级页 { compId, doorId }；门格不再挤占主页面高度
    - focusComp 展开后需要滚动定位的间室序号 */
 const ui = { openComp: null, collapsed: new Set(), doorPage: null, focusComp: null };
+/* 第十轮第 2 项：样式选择先暂存，只有保存建模时才可能重建分区并清空食材 */
+let pendingStyle = null;
 
 function seedState() {
   return {
@@ -579,6 +581,7 @@ function styleCompPlan(style) {
   }
 }
 function styleLabel(k) {
+  if (k === 'custom') return '自定义';
   const s = (typeof FRIDGE_STYLES !== 'undefined' && FRIDGE_STYLES.find(x => x.k === k));
   return s ? s.label : '自定义';
 }
@@ -595,22 +598,32 @@ function hingeText(door) {
  */
 function renderFridgeExterior() {
   const f = state.fridge;
-  const expiring = state.items.filter(i => i.expire <= 2).length;
   const comps = f.compartments.map((c, ci) => {
     const n = state.items.filter(i => {
       const slot = findSlot(i.shelf);
       return slot && slot.comp.id === c.id;
     }).length;
-    const doorCount = (c.doors || []).filter(d => (d.shelves || []).length).length;
     const type = compTypeOf(c.type);
-    return `<button class="ext-door ext-type-${esc(c.type)} ${ui.openComp === c.id ? 'is-open' : ''}" data-act="openFridge" data-ci="${ci}"
-              title="单独打开${esc(c.name)}">
-      <span class="ext-door-name">${esc(c.name)}</span>
-      <span class="ext-door-temp">${esc(c.temp)}</span>
-      <span class="ext-door-meta">${n} 件 · ${type.label}${doorCount ? ` · ${doorCount} 扇门` : ''}</span>
-      <span class="ext-handle ${c.type === 'freezer' ? 'low' : ''}"></span>
-      ${type.freeze ? '<span class="ext-snow">❄</span>' : ''}
-    </button>`;
+    /* 外观上直接画出每扇门的门格，点某一格单独查看，不必先开间室再找门 */
+    const bins = (c.doors || []).flatMap((d, di) => (d.shelves || []).map((sh, si) => ({
+      d, di, sh, si, n: state.items.filter(i => i.shelf === sh.id).length
+    })));
+    const binsHTML = bins.map(b => `
+      <button class="ext-bin ${b.d.side === 'left' ? 'dl' : b.d.side === 'right' ? 'dr' : ''} ${b.d.hinge === 'right' ? 'hinge-r' : ''}"
+        data-act="openBinPage" data-ci="${ci}" data-di="${b.di}" data-si="${b.si}"
+        title="打开${esc(b.sh.name)}（${b.n} 件）">
+        ${I.door}<span>${esc(b.sh.name)}</span><b>${b.n}</b>
+      </button>`).join('');
+    return `<div class="ext-door ext-type-${esc(c.type)} ${ui.openComp === c.id ? 'is-open' : ''}">
+      <button class="ext-main" data-act="openFridge" data-ci="${ci}" title="打开${esc(c.name)}">
+        <span class="ext-door-name">${esc(c.name)}</span>
+        <span class="ext-door-temp">${esc(c.temp)}</span>
+        <span class="ext-door-meta">${n} 件 · ${type.label}</span>
+        <span class="ext-handle ${c.type === 'freezer' ? 'low' : ''}"></span>
+        ${type.freeze ? '<span class="ext-snow">❄</span>' : ''}
+      </button>
+      ${binsHTML ? `<div class="ext-bins">${binsHTML}</div>` : ''}
+    </div>`;
   }).join('');
 
   return `
@@ -618,11 +631,6 @@ function renderFridgeExterior() {
       <div class="ext-fridge style-${esc(f.style || 'double')}">
         <div class="ext-body">${comps}</div>
       </div>
-      <button class="ext-open-hint" data-act="openFridge">${I.door} 点某一扇门，只打开这一层</button>
-    </div>
-    <div class="ext-legend">
-      <span>${I.fridge} ${esc(f.style ? styleLabel(f.style) : '自定义')} · ${f.compartments.length} 个间室</span>
-      <span>${state.items.length} 件食材${expiring ? ` · <b>${expiring} 件临期</b>` : ''}</span>
     </div>`;
 }
 
@@ -651,26 +659,17 @@ function renderOpenComp(c) {
     </div>`;
   }).join('');
 
-  /* 门只在主页面留一个入口，门内食材去二级页看，主页面高度大幅缩短 */
-  const doorHTML = (c.doors || []).filter(d => (d.shelves || []).length).map(d => {
-    const n = (d.shelves || []).reduce((sum, sh) => sum + state.items.filter(i => i.shelf === sh.id).length, 0);
-    return `<button class="door-entry ${d.side === 'left' ? 'dl' : d.side === 'right' ? 'dr' : 'ds'} ${d.hinge === 'right' ? 'hinge-r' : ''}"
-              data-act="openDoorPage" data-ci="${ci}" data-di="${c.doors.indexOf(d)}">
-      <span class="hinge-ico">${d.hinge === 'right' ? '↪' : '↩'}</span>
-      ${I.door}<span class="de-name">${esc(d.name)}</span>
-      <span class="de-meta">${(d.shelves || []).length} 格 · ${n} 件</span>${I.right}
-    </button>`;
-  }).join('');
-
   const layerCount = (c.shelves || []).length + (c.doors || []).reduce((n, d) => n + (d.shelves || []).length, 0);
   return `<div class="compartment ${c.type === 'freezer' ? 'freezer' : ''}" data-comp="${c.id}">
-    <button class="comp-head temp-hot" data-act="editTemp" data-ci="${ci}" title="点击设置${esc(c.name)}温度">
-      <span>${esc(c.name)} <span class="temp-edit-ico">${I.edit}</span></span>
+    <div class="comp-head">
+      <button class="comp-name temp-hot" data-act="editTemp" data-ci="${ci}" title="点击设置${esc(c.name)}温度">
+        ${esc(c.name)} <span class="temp-edit-ico">${I.edit}</span>
+      </button>
+      <button class="comp-back" data-act="closeComp" title="关上这层，回到冰箱外观">${I.right}<span>返回</span></button>
       <span class="cnt">${esc(c.temp)} · ${layerCount}位</span>
-    </button>
+    </div>
     <div class="comp-body compact">
       <div class="comp-main">${shelfHTML}</div>
-      ${doorHTML ? `<div class="comp-door-entry">${doorHTML}</div>` : ''}
     </div>
   </div>`;
 }
@@ -686,8 +685,8 @@ function renderDoorPage() {
     const items = state.items.filter(i => i.shelf === sh.id);
     const chips = items.length ? items.map(itemChip).join('')
       : `<div class="shelf-empty sm">这一格是空的，点右上角 ＋ 添加</div>`;
-    return `<div class="shelf door-shelf" data-shelf="${sh.id}">
-      <div class="shelf-label"><span class="tier-no sm">${si + 1}</span><span class="dot door"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}
+    return `<div class="shelf door-shelf ${dp.si === si ? 'focus' : ''}" data-shelf="${sh.id}">
+      <div class="shelf-label"><span class="tier-no sm">${si + 1}</span><span class="dot door"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}${dp.si === si ? '<span class="focus-tag">当前格</span>' : ''}
         <span class="shelf-num">${items.length}件</span>
         <button class="door-add" data-act="addToShelf" data-id="${sh.id}" title="添加到${esc(sh.name)}">${I.plus}</button>
       </div>
@@ -698,7 +697,7 @@ function renderDoorPage() {
   return `
     <div class="door-page">
       <div class="door-page-nav">
-        <button class="back-btn" data-act="backFromDoor">${I.right}<span>返回${esc(comp.name)}</span></button>
+        <button class="back-btn" data-act="backFromDoor">${I.right}<span>返回</span></button>
         <span class="door-page-step">门格二级页</span>
       </div>
       <div class="door-page-head">
@@ -725,28 +724,24 @@ function renderFridge() {
     ${pend.length ? renderReminderStrip() : ''}
     <div class="fridge-shell style-${esc(fridge.style || 'double')}">
       <div class="fridge-top">
-        <div class="fridge-name">${I.fridge} ${esc(fridge.name)}</div>
-        <div class="fridge-top-actions">
-          ${expiringBtn}
-          <button class="fridge-style-tag" data-act="openManual" title="冰箱样式：${styleLabel(fridge.style)}，点击调整">
-            ${styleLabel(fridge.style)} ${I.right}
-          </button>
+        <div class="fridge-heading">
+          <div class="fridge-name">${I.fridge} ${esc(fridge.name)}</div>
+          <div class="fridge-summary">
+            <button class="fridge-style-tag" data-act="openManual" title="冰箱样式：${styleLabel(fridge.style)}，点击调整">
+              ${styleLabel(fridge.style)} ${I.right}
+            </button>
+            <span>${fridge.compartments.length} 间室 · ${state.items.length} 件食材${expiring ? ` · <b>${expiring} 临期</b>` : ''}</span>
+          </div>
         </div>
+        <div class="fridge-top-actions">${expiringBtn}</div>
       </div>
       ${open ? renderOpenComp(open) : renderFridgeExterior()}
-      <div class="fridge-actions">
-        <button class="fridge-collapse" data-act="${open ? 'closeComp' : 'openFridge'}">
-          ${open ? '关上这层查看外观' : '打开冷藏室'} ${open ? I.up : I.down}
-        </button>
-        <button class="btn ghost" data-act="camera">${I.camera} 拍照建模</button>
-        <button class="btn dark" data-act="openManual">${I.layers} 手动建模</button>
-      </div>
     </div>
     <div class="hint-card">
       ${I.hand}
       <div>${open
-        ? '当前<b>只打开这一层</b>，点层标题右侧箭头可单独收起某层；门格已移到二级页，点上方门入口查看。拖动食材可换层或进门格。'
-        : '这是你冰箱的<b>关门外观</b>。点某一扇门只打开对应那一层，不会一次打开所有门；未保存的改动不会丢失。'}</div>
+        ? '点层标题右侧箭头可单独收起某层；拖动食材可换层。门格请从冰箱外观上单独点开。'
+        : '点冰箱上任意一扇门的门格，可单独查看那一格；点间室名称查看柜内分层。'}</div>
     </div>`;
 }
 
@@ -1691,8 +1686,81 @@ function refreshManualModel() {
   if (nameInput2 && draftName !== null) nameInput2.value = draftName;
 }
 
+/**
+ * 第十轮第 4 项：选样式后给出「全打开」线条示意图。
+ * 左侧画柜内层，右侧画门储物格，和冰箱页的实际结构一一对应。
+ */
+function styleDiagramSVG(style) {
+  const plan = style === 'custom' ? state.fridge.compartments : styleCompPlan(style);
+  const comps = (plan && plan.length) ? plan : state.fridge.compartments;
+  if (!comps.length) return `<div class="diagram-empty">还没有分区，先添加一个冰箱吧</div>`;
+  const rowH = 66, gap = 8, top = 8, H = top + comps.length * (rowH + gap);
+  let rows = '';
+  comps.forEach((c, ci) => {
+    const y = top + ci * (rowH + gap);
+    const type = compTypeOf(c.type);
+    const shelves = c.shelves || [];
+    const doors = (c.doors || []).filter(d => (d.shelves || []).length);
+    const bins = doors.flatMap(d => d.shelves);
+    const cellH = Math.min(9, 30 / Math.max(shelves.length, bins.length, 1));
+    const sh = shelves.map((s, i) => `<rect x="16" y="${y + 26 + i * 11}" width="145" height="${cellH}" rx="2" fill="#fff" stroke="#B9CEDA"/>`).join('');
+    const bn = bins.map((s, i) => `<rect x="196" y="${y + 26 + i * 11}" width="88" height="${cellH}" rx="2" fill="#EAF3F8" stroke="#9FBACB"/>`).join('');
+    rows += `<g>
+      <rect x="6" y="${y}" width="288" height="${rowH}" rx="9" fill="${type.color}" fill-opacity=".08" stroke="${type.color}"/>
+      <text x="14" y="${y + 17}" font-size="11" font-weight="700" fill="#4A5C68">${esc(c.name)} · ${esc(c.temp)}</text>
+      <text x="196" y="${y + 17}" font-size="9" fill="#4A6B80">门格${doors.length ? `（${doors.map(d => esc(d.name)).join('/')}）` : '（无）'}</text>
+      ${sh}${bn}
+      <text x="14" y="${y + 60}" font-size="9" fill="#8FA5B4">柜内层 ${shelves.length} · 门格 ${bins.length}</text>
+    </g>`;
+  });
+  return `<div class="style-diagram">
+    <svg viewBox="0 0 300 ${H}" role="img" aria-label="冰箱全打开示意图">${rows}</svg>
+    <div class="diagram-cap">${style === 'custom' ? '自定义：沿用当前分区，可继续增删' : '全打开示意：左侧柜内层 · 右侧门储物格'}</div>
+  </div>`;
+}
+
+/** 第十轮第 2 项：真正保存时才询问是否清空食材 */
+function askStyleSwitch(style) {
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">切换冰箱样式？</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">保存前确认，避免误删食材</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="confirm-box">
+        <div class="confirm-item">将按「<b>${esc(styleLabel(style))}</b>」重建分区，当前 <b>${state.items.length} 件食材</b>会被清空（分区结构不同，无法安全映射）。确认继续吗？</div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <div class="field-row">
+        <button class="btn ghost" data-act="backToModel">返回建模</button>
+        <button class="btn danger" data-act="confirmStyleSwitch" data-v="${esc(style)}">确认清空并保存</button>
+      </div>
+    </div>`);
+}
+
+/** 应用暂存的样式：这是唯一会清空食材的路径 */
+function applyPendingStyle(style) {
+  state.fridge.style = style;
+  const plan = styleCompPlan(style);
+  if (plan) {
+    state.fridge.compartments = plan;
+    state.items = [];
+    ui.openComp = null; ui.collapsed.clear(); ui.doorPage = null; ui.focusComp = null;
+  }
+  pendingStyle = null;
+  track('model', `切换冰箱样式：${styleLabel(style)}`);
+  closeSheet(); render();
+  toast(plan ? `已切换：${styleLabel(style)} · 食材已清空，请重新录入` : `已切换：${styleLabel(style)}`);
+}
+
 function openManualModel() {
   const f = state.fridge;
+  const activeStyle = pendingStyle || f.style || 'double';
   openSheet(`
     <div class="sheet-grab"></div>
     <div class="sheet-head">
@@ -1712,13 +1780,19 @@ function openManualModel() {
         <label>冰箱样式（开门方式）</label>
         <div class="style-picker">
           ${(typeof FRIDGE_STYLES !== 'undefined' ? FRIDGE_STYLES : []).map(s => `
-            <button class="style-opt ${(f.style || 'double') === s.k ? 'on' : ''}" data-act="setFridgeStyle" data-v="${s.k}">
+            <button class="style-opt ${activeStyle === s.k ? 'on' : ''}" data-act="setFridgeStyle" data-v="${s.k}">
               <span class="so-ico so-${s.k}"></span>
               <b>${s.label}</b>
               <i>${s.doors}</i>
             </button>`).join('')}
+          <button class="style-opt custom ${activeStyle === 'custom' ? 'on' : ''}" data-act="setFridgeStyle" data-v="custom">
+            <span class="so-ico so-custom"></span><b>自定义</b><i>沿用当前分区</i>
+          </button>
         </div>
-        <div class="field-hint">以你面对冰箱为准：左/右门与门轴方向会同步到展示区。切换样式会按真实构造重建分区（含三门/法式/日式的中间变温室），旧食材需重新录入。</div>
+        ${styleDiagramSVG(activeStyle)}
+        <div class="field-hint">${pendingStyle && pendingStyle !== f.style
+          ? `已选择「${esc(styleLabel(activeStyle))}」，<b>尚未保存</b>；点底部保存后才会重建分区，食材会在确认后才清空。`
+          : '点样式查看全打开示意图；仅点选不会改动冰箱结构，保存时才生效。'}</div>
       </div>
       <div class="sec-head"><span class="sec-title">分区与分层</span></div>
       <!-- 第 3/4 项：按类型新增分区，可指定变温/软冻/零度保鲜/果蔬室 -->
@@ -1729,7 +1803,7 @@ function openManualModel() {
           </button>`).join('')}
       </div>
       <div id="compEditor">
-        ${f.compartments.map((c, ci) => `
+        ${f.compartments.length ? f.compartments.map((c, ci) => `
           <div class="card" style="padding:12px;margin-bottom:9px">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:9px">
               <span class="chip-f sm" style="background:${compTypeOf(c.type).color}">${esc(c.name[0])}</span>
@@ -1783,7 +1857,13 @@ function openManualModel() {
                   <button class="btn ghost sm" style="width:100%;margin-top:2px" data-act="addDoorShelf" data-ci="${ci}" data-di="${di}">${I.plus} 增加门格</button>
                 </div>`).join('') || '<div class="de-empty">暂无门储物格。冷藏室门上通常有 2-3 个格子。</div>'}
             </div>
-          </div>`).join('')}
+          </div>`).join('') : `
+        <div class="fridge-empty">
+          ${I.fridge}
+          <div class="fe-title">冰箱里还没有分区</div>
+          <div class="fe-sub">把不想要的分区都删掉后会来到这里，可以随时重新添加。</div>
+          <button class="btn block accent" data-act="addNewFridge">${I.plus} 添加一个新的冰箱吧</button>
+        </div>`}
       </div>
       <div class="hint-card" style="margin-top:12px">
         ${I.layers}
@@ -2371,6 +2451,17 @@ function bindEvents() {
         $('#content').scrollIntoView({ behavior:'smooth', block:'start' });
         break;
       }
+      /* 第十轮第 3 项：从外观上直接点某一格，只显示这一格 */
+      case 'openBinPage': {
+        ui.doorPage = {
+          compId: Number(t.dataset.ci), doorId: Number(t.dataset.di), si: Number(t.dataset.si)
+        };
+        render();
+        const focus = $('.door-page .door-shelf.focus');
+        if (focus) focus.scrollIntoView({ behavior:'smooth', block:'center' });
+        else $('#content').scrollIntoView({ behavior:'smooth', block:'start' });
+        break;
+      }
       case 'backFromDoor': ui.doorPage = null; render(); break;
       /* 第 11 项：图片放大 */
       case 'zoomImage':  e.stopPropagation(); openImageZoom(t.dataset.src); break;
@@ -2519,20 +2610,15 @@ function bindEvents() {
         d.shelves.splice(si, 1);
         refreshManualModel(); toast(`已删除：${sh.name}`); break;
       }
-      /* 第八轮第 3 项：切换样式按真实构造重建分区（含中间变温带），结构变化清空旧食材 */
+      /* 第十轮第 2 项：点样式只暂存并展示示意图，不重建分区、不清空食材 */
       case 'setFridgeStyle': {
-        state.fridge.style = t.dataset.v;
-        const compPlan = styleCompPlan(t.dataset.v);
-        if (compPlan) {
-          state.fridge.compartments = compPlan;
-          state.items = [];
-          ui.openComp = null; ui.collapsed.clear(); ui.doorPage = null; ui.focusComp = null;
-          toast(`已切换：${styleLabel(t.dataset.v)} · 结构已重建，请重新录入食材`);
-        } else {
-          toast(`已切换：${styleLabel(t.dataset.v)}`);
-        }
-        refreshManualModel(); break;
+        pendingStyle = t.dataset.v;
+        refreshManualModel();
+        toast(`已选择：${styleLabel(pendingStyle)} · 点保存后生效`);
+        break;
       }
+      case 'backToModel': openManualModel(); break;
+      case 'confirmStyleSwitch': applyPendingStyle(t.dataset.v); break;
       /* 第 4 项：分区上下移动（中间层可移到中间） */
       case 'moveComp': {
         const ci = Number(t.dataset.ci), dir = t.dataset.dir;
@@ -2568,8 +2654,25 @@ function bindEvents() {
       case 'saveFridge': {
         const nm = $('#fridgeName').value.trim();
         if (nm) state.fridge.name = nm;
+        /* 第十轮第 2 项：样式切换只在最终保存时生效；有食材时先弹窗确认清空 */
+        if (pendingStyle && pendingStyle !== state.fridge.style) {
+          if (pendingStyle !== 'custom' && styleCompPlan(pendingStyle) && state.items.length) {
+            askStyleSwitch(pendingStyle);
+            break;
+          }
+          applyPendingStyle(pendingStyle);
+          break;
+        }
         track('model', '更新冰箱空间结构');
         closeSheet(); render(); toast('冰箱结构已保存');
+        break;
+      }
+      /* 第十轮第 5 项：全部分区删完后可一键恢复默认冰箱 */
+      case 'addNewFridge': {
+        state.fridge.compartments = clone(styleCompPlan('double'));
+        state.fridge.style = 'double'; pendingStyle = null;
+        ui.openComp = null; ui.collapsed.clear(); ui.doorPage = null;
+        refreshManualModel(); toast('已添加新冰箱（冷藏室 + 冷冻室）');
         break;
       }
 
