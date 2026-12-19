@@ -612,7 +612,8 @@ function renderFridgeExterior() {
       <button class="ext-bin ${b.d.side === 'left' ? 'dl' : b.d.side === 'right' ? 'dr' : ''} ${b.d.hinge === 'right' ? 'hinge-r' : ''}"
         data-act="openBinPage" data-ci="${ci}" data-di="${b.di}" data-si="${b.si}"
         title="打开${esc(b.sh.name)}（${b.n} 件）">
-        ${I.door}<span>${esc(b.sh.name)}</span><b>${b.n}</b>
+        <span class="eb-ico">${I.door}</span><span class="eb-name">${esc(b.sh.name)}</span>
+        <span class="eb-count ${b.n ? '' : 'zero'}">${b.n ? b.n + ' 件' : '空'}</span>
       </button>`).join('');
     return `<div class="ext-door ext-type-${esc(c.type)} ${ui.openComp === c.id ? 'is-open' : ''}">
       <button class="ext-main" data-act="openFridge" data-ci="${ci}" title="打开${esc(c.name)}">
@@ -1690,32 +1691,40 @@ function refreshManualModel() {
  * 第十轮第 4 项：选样式后给出「全打开」线条示意图。
  * 左侧画柜内层，右侧画门储物格，和冰箱页的实际结构一一对应。
  */
-function styleDiagramSVG(style) {
+function styleDiagramHTML(style) {
   const plan = style === 'custom' ? state.fridge.compartments : styleCompPlan(style);
   const comps = (plan && plan.length) ? plan : state.fridge.compartments;
   if (!comps.length) return `<div class="diagram-empty">还没有分区，先添加一个冰箱吧</div>`;
-  const rowH = 66, gap = 8, top = 8, H = top + comps.length * (rowH + gap);
-  let rows = '';
-  comps.forEach((c, ci) => {
-    const y = top + ci * (rowH + gap);
+  const compsHTML = comps.map(c => {
     const type = compTypeOf(c.type);
     const shelves = c.shelves || [];
     const doors = (c.doors || []).filter(d => (d.shelves || []).length);
-    const bins = doors.flatMap(d => d.shelves);
-    const cellH = Math.min(9, 30 / Math.max(shelves.length, bins.length, 1));
-    const sh = shelves.map((s, i) => `<rect x="16" y="${y + 26 + i * 11}" width="145" height="${cellH}" rx="2" fill="#fff" stroke="#B9CEDA"/>`).join('');
-    const bn = bins.map((s, i) => `<rect x="196" y="${y + 26 + i * 11}" width="88" height="${cellH}" rx="2" fill="#EAF3F8" stroke="#9FBACB"/>`).join('');
-    rows += `<g>
-      <rect x="6" y="${y}" width="288" height="${rowH}" rx="9" fill="${type.color}" fill-opacity=".08" stroke="${type.color}"/>
-      <text x="14" y="${y + 17}" font-size="11" font-weight="700" fill="#4A5C68">${esc(c.name)} · ${esc(c.temp)}</text>
-      <text x="196" y="${y + 17}" font-size="9" fill="#4A6B80">门格${doors.length ? `（${doors.map(d => esc(d.name)).join('/')}）` : '（无）'}</text>
-      ${sh}${bn}
-      <text x="14" y="${y + 60}" font-size="9" fill="#8FA5B4">柜内层 ${shelves.length} · 门格 ${bins.length}</text>
-    </g>`;
-  });
+    const bins = doors.flatMap(d => d.shelves.map(sh => ({ sh, name: d.name })));
+    const shelfRows = shelves.map((sh, i) => `
+      <div class="sd-row"><span class="sd-no">${i + 1}</span><span>${esc(sh.name)}</span>${sh.note ? `<small>${esc(sh.note)}</small>` : ''}</div>`).join('')
+      || `<div class="sd-row empty">无柜内层</div>`;
+    const binRows = bins.map((b, i) => `
+      <div class="sd-row door"><span class="sd-no sm">${i + 1}</span><span>${esc(b.sh.name)}</span><small>${esc(b.name)}</small></div>`).join('')
+      || `<div class="sd-row empty">无门格</div>`;
+    return `<div class="sd-comp" style="--sd-color:${type.color}">
+      <div class="sd-head"><b>${esc(c.name)}</b><span>${esc(c.temp)}</span><i>${type.label}</i></div>
+      <div class="sd-cols">
+        <div class="sd-col">
+          <div class="sd-col-title">柜内层 · ${shelves.length}</div>
+          ${shelfRows}
+        </div>
+        <div class="sd-col is-door">
+          <div class="sd-col-title">门储物格 · ${bins.length}</div>
+          ${binRows}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
   return `<div class="style-diagram">
-    <svg viewBox="0 0 300 ${H}" role="img" aria-label="冰箱全打开示意图">${rows}</svg>
-    <div class="diagram-cap">${style === 'custom' ? '自定义：沿用当前分区，可继续增删' : '全打开示意：左侧柜内层 · 右侧门储物格'}</div>
+    <div class="sd-list">${compsHTML}</div>
+    <div class="diagram-cap">${style === 'custom'
+      ? '自定义：沿用当前分区，可继续增删'
+      : '全打开示意 · 左：柜内层　右：门储物格'}</div>
   </div>`;
 }
 
@@ -1789,7 +1798,7 @@ function openManualModel() {
             <span class="so-ico so-custom"></span><b>自定义</b><i>沿用当前分区</i>
           </button>
         </div>
-        ${styleDiagramSVG(activeStyle)}
+        ${styleDiagramHTML(activeStyle)}
         <div class="field-hint">${pendingStyle && pendingStyle !== f.style
           ? `已选择「${esc(styleLabel(activeStyle))}」，<b>尚未保存</b>；点底部保存后才会重建分区，食材会在确认后才清空。`
           : '点样式查看全打开示意图；仅点选不会改动冰箱结构，保存时才生效。'}</div>

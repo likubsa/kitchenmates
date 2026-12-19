@@ -421,8 +421,9 @@ try {
     (await page.locator('#overlay [data-act="setFridgeStyle"][data-v="custom"]').count()) === 1);
   check('有「上1门下1门」标签，不再写「上下双门」',
     (await page.locator('#overlay').innerText()).includes('上1门下1门'));
-  check('选择样式后显示全打开线条示意图',
-    (await page.locator('#overlay .style-diagram svg').count()) === 1);
+  check('选择样式后显示全打开结构示意图',
+    (await page.locator('#overlay .style-diagram .sd-comp').count()) >= 2 &&
+    (await page.locator('#overlay .sd-row').count()) >= 4);
   check('建模面板含门左右与开门方向设置',
     (await page.locator('#overlay [data-act="setDoorSide"]').count()) > 0 &&
     (await page.locator('#overlay [data-act="setDoorHinge"]').count()) > 0);
