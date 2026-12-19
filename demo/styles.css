@@ -1315,3 +1315,124 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
   .device { width:100%; max-width:390px; height:800px; border-radius:44px; }
   .screen { border-radius:36px; }
 }
+
+/* ==================== 第九轮：单层开启 / 门格二级页 / 快速消耗 ==================== */
+/* 三个工具胶囊后仍保证标题单行，避免顶部占两行 */
+.nav-row { gap:8px; }
+.nav-title { font-size:26px; white-space:nowrap; }
+.nav-actions { gap:5px; padding-top:2px; }
+.nav-actions .tool-chip { height:30px; padding:0 8px; font-size:11px; gap:3px; }
+.nav-actions .tool-chip svg { width:13px; height:13px; }
+
+/* 外观：当前打开的那一扇门给出选中态 */
+.ext-door.is-open { outline:2px solid var(--accent); outline-offset:-2px; background:#FFF8F3; }
+
+/* 主视图只留一个打开间室，门格缩成入口条 */
+.comp-body.compact { display:block; }
+.comp-door-entry { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.door-entry {
+  flex:1 1 150px; display:flex; align-items:center; gap:5px; min-width:0;
+  padding:8px 9px; border-radius:10px; border:1px solid #B4C9D8;
+  background:linear-gradient(120deg,#FBFDFE,#E8F1F6);
+  color:#3D6479; font-family:inherit; font-size:11px; font-weight:700; cursor:pointer;
+  box-shadow:inset 0 1px 4px rgba(90,125,150,.12); transition:.16s var(--ease);
+}
+.door-entry:active { transform:scale(.98); background:#fff; }
+.door-entry .hinge-ico { color:#5A7789; }
+.door-entry .de-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.door-entry .de-meta { margin-left:auto; font-size:9.5px; font-weight:600; color:#8AA3B3; white-space:nowrap; }
+.door-entry > svg { width:12px; height:12px; stroke:#7E96A6; fill:none; stroke-width:2.2; flex:none; }
+.door-entry.dr { background:linear-gradient(120deg,#FBFDFE,#F3ECEB); border-color:#D7C2BE; }
+.door-entry.hinge-r .hinge-ico { color:#B46356; }
+
+/* 紧凑排布：层板间距与卡片内边距压缩，一屏可看到更多食材 */
+.compartment { padding:8px 8px 9px; margin-bottom:7px; }
+.comp-head { margin-bottom:6px; }
+.shelf { padding:5px 7px 6px; margin-bottom:5px; border-radius:9px; }
+.shelf-label { margin-bottom:4px; font-size:9px; }
+.shelf-items { gap:4px; min-height:26px; }
+.fitem { padding:2px 7px 2px 2px; font-size:11px; border-radius:8px; }
+.chip-f.sm { width:21px; height:21px; font-size:10.5px; border-radius:6px; }
+.fitem .qty { font-size:9.5px; }
+.shelf-num { margin-left:auto; color:#9DB1BE; font-size:9px; font-weight:700; white-space:nowrap; }
+.shelf-fold {
+  width:18px; height:18px; flex:none; display:grid; place-items:center; padding:0;
+  border:1px solid #D3DEE6; border-radius:5px; background:#fff; color:#7E96A6; cursor:pointer;
+}
+.shelf-fold svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2.4; }
+.shelf.is-collapsed .shelf-items { display:none; }
+.shelf.is-collapsed { padding-bottom:5px; }
+
+/* 门格二级页 */
+.door-page-nav { display:flex; align-items:center; justify-content:space-between; margin:4px 0 10px; }
+.back-btn {
+  display:inline-flex; align-items:center; gap:5px; padding:7px 11px; border-radius:9px;
+  border:1px solid var(--line,#e8e2d8); background:var(--surface); color:var(--ink);
+  font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;
+}
+.back-btn svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2.4; transform:rotate(180deg); }
+.door-page-step { font-size:10px; color:var(--muted); }
+.door-page-head { margin-bottom:10px; }
+.dph-title { display:flex; align-items:center; gap:7px; font-size:15px; font-weight:800; color:var(--ink); }
+.dph-title svg { width:17px; height:17px; stroke:#5A7789; fill:none; stroke-width:2; }
+.dph-sub { margin-top:4px; font-size:11px; color:var(--muted); }
+.door-page-body { display:flex; flex-direction:column; gap:7px; }
+/* 二级页里门格横向铺开，显示完整名称与数量，而不是主页面的竖排瓶罐 */
+.door-page .door-shelf { padding:8px 9px 9px; border-radius:10px; margin-bottom:0; }
+.door-page .door-shelf .shelf-label { font-size:10px; }
+.door-page .door-shelf .shelf-items { min-height:30px; gap:5px; }
+.door-page .door-shelf .fitem,
+.door-page .shelf.door-shelf .fitem {
+  flex-direction:row; align-items:center; gap:5px; min-width:0; max-width:none;
+  padding:3px 8px 3px 3px; border-radius:8px; font-size:11.5px;
+}
+.door-page .shelf.door-shelf .fitem > span:not(.chip-f):not(.warn) {
+  font-size:11.5px; text-align:left; white-space:normal;
+}
+.door-page .shelf.door-shelf .fitem .chip-f.sm { width:24px; height:24px; font-size:11.5px; border-radius:7px; }
+.door-page .shelf.door-shelf .fitem .qty { font-size:10px; }
+.door-page .shelf.door-shelf .fitem .warn { position:static; }
+.door-page .shelf.door-shelf .fitem-del { display:grid; }
+.door-add { width:20px; height:20px; }
+.door-add svg { width:11px; height:11px; }
+
+/* 快速消耗输入 */
+.consume-examples { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+.cheat {
+  padding:5px 9px; border-radius:999px; border:1px dashed #D3C4B4; background:#FBF7F1;
+  color:#8A7A62; font-family:inherit; font-size:10.5px; font-weight:600; cursor:pointer;
+}
+.cheat:active { background:#F4E9DA; }
+.consume-tip {
+  display:flex; gap:9px; align-items:flex-start; padding:14px 12px; margin-top:12px;
+  border-radius:11px; background:#F6F3ED; color:#8A7A62; font-size:11.5px; line-height:1.6;
+}
+.consume-tip svg { width:17px; height:17px; flex:none; stroke:currentColor; fill:none; stroke-width:1.9; }
+.consume-tip b { color:#B4512C; }
+.consume-card {
+  border:1px solid var(--line,#e8e2d8); border-radius:12px; padding:10px 11px;
+  margin-top:9px; background:var(--surface);
+}
+.consume-card.bad { border-color:#E2AC9F; background:#FFF9F7; }
+.cs-top { display:flex; align-items:center; gap:8px; }
+.cs-top b { font-size:13px; color:var(--ink); }
+.cs-top span { font-size:10.5px; color:var(--muted); }
+.cs-del { margin-left:auto; width:20px; height:20px; border:0; border-radius:50%; background:#F2EFE9;
+  color:#9A8D7C; cursor:pointer; display:grid; place-items:center; flex:none; }
+.cs-del svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2.6; }
+.cs-cands { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
+.cs-cand {
+  display:flex; align-items:center; gap:4px; padding:6px 8px; border-radius:9px;
+  border:1px solid #D7E0E6; background:#F8FBFD; color:#5A7789;
+  font-family:inherit; font-size:11px; font-weight:700; cursor:pointer;
+}
+.cs-cand.on { border-color:var(--accent); background:#FFF3EC; color:#B4512C; box-shadow:0 0 0 2px rgba(221,98,56,.12); }
+.cs-cand svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2; }
+.cs-cand small { font-size:9px; font-weight:500; color:var(--muted); }
+.cs-only { display:flex; align-items:center; gap:5px; margin-top:8px; font-size:10.5px; color:#6E8798; }
+.cs-only svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2; }
+.bad-text { color:#C2463C !important; }
+.cs-edit { display:flex; gap:8px; margin-top:9px; }
+.cs-edit label { flex:1; font-size:10px; color:var(--muted); display:flex; align-items:center; gap:5px; }
+.cs-edit .input { flex:1; min-width:0; padding:6px 8px; font-size:12px; }
+.cs-note { margin-top:7px; font-size:10.5px; line-height:1.5; color:#6E8798; }

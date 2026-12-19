@@ -97,27 +97,123 @@ try {
     (await page.locator('#content').innerText()).includes('临期'));
 
   // ------------------------------------------------------------------
-  section('⑤ 冷藏室门储物格');
-  const doorShelves = await page.locator('.door-shelf').count();
-  check('门储物格共 4 个（冷藏门 3 + 冷冻门 1）', doorShelves === 4, `实际 ${doorShelves}`);
-  const doorText = await page.locator('#content').innerText();
-  check('门格名称存在：上门格/中门格/下门格/冷冻门格',
-    ['上门格', '中门格', '下门格', '冷冻门格'].every((n) => doorText.includes(n)));
+  section('⑤ 门储物格改为二级页');
+  check('一次只打开一个间室（不一次性全开）',
+    (await page.locator('.compartment').count()) === 1);
+  check('主页面不再内联门格食材',
+    (await page.locator('.door-shelf').count()) === 0);
+  check('主页面保留门格入口条',
+    (await page.locator('.door-entry').count()) === 1);
+  await page.locator('.door-entry').first().click();
+  await page.waitForTimeout(200);
+  check('点门入口进入门格二级页',
+    (await page.locator('.door-page').count()) === 1);
+  check('二级页展示冷藏门 3 个储物格',
+    (await page.locator('.door-page .door-shelf').count()) === 3);
+  const doorText = await page.locator('.door-page').innerText();
+  check('二级页门格名称完整：上门格/中门格/下门格',
+    ['上门格', '中门格', '下门格'].every((n) => doorText.includes(n)));
   check('门格内已有种子物品（气泡水）',
-    (await page.locator('.door-shelf .fitem[data-item="i21"]').count()) === 1);
+    (await page.locator('.door-page .fitem[data-item="i21"]').count()) === 1);
   check('门格有独立的「＋」按钮',
     (await page.locator('.door-add[data-id="dsh_c2"]').count()) === 1);
 
   // 向中门格添加一个食材
-  const before = await page.locator('.door-shelf[data-shelf="dsh_c2"] .fitem').count();
+  const before = await page.locator('.door-page .door-shelf[data-shelf="dsh_c2"] .fitem').count();
   await page.click('.door-add[data-id="dsh_c2"]');
   await page.waitForSelector('[data-act="pickFood"]', { timeout: 5000 });
   check('点门格「＋」弹出食材选择面板', true);
   await page.locator('[data-act="pickFood"]').first().click();
   await page.waitForTimeout(300);
   await closeOverlay(page);
-  const after = await page.locator('.door-shelf[data-shelf="dsh_c2"] .fitem').count();
+  const after = await page.locator('.door-page .door-shelf[data-shelf="dsh_c2"] .fitem').count();
   check('添加后门格物品 +1', after === before + 1, `${before} → ${after}`);
+  await page.click('[data-act="backFromDoor"]');
+  await page.waitForTimeout(200);
+  check('返回后回到单层主视图',
+    (await page.locator('.door-page').count()) === 0 &&
+    (await page.locator('.compartment').count()) === 1);
+
+  // 单层收起：层板本身可单独折叠
+  const layerBefore = await page.locator('.shelf-tier .shelf-items', { has: page.locator('.fitem') }).count();
+  await page.locator('.shelf-fold').first().click();
+  await page.waitForTimeout(150);
+  check('点层箭头可单独收起一层',
+    (await page.locator('.shelf-tier.is-collapsed').count()) === 1, `可见层=${layerBefore}`);
+  await page.locator('.shelf-fold').first().click();
+  await page.waitForTimeout(150);
+  check('再次点击可展开该层',
+    (await page.locator('.shelf-tier.is-collapsed').count()) === 0);
+
+  // ------------------------------------------------------------------
+  section('⑨-3 食材消耗快速输入（解析后确认再扣）');
+  const qtyOf = (id) => page.evaluate((iid) => {
+    const s = JSON.parse(localStorage.getItem('kitchenmate_demo_v1'));
+    const it = s.items.find(x => x.id === iid);
+    return it ? it.qty : null;
+  }, id);
+  await page.click('[data-act="openConsume"]');
+  await page.waitForSelector('#consumeText');
+  check('消耗窗口有输入提示与示例',
+    (await page.locator('.consume-examples .cheat').count()) >= 3);
+  check('未输入时确认按钮禁用',
+    (await page.locator('#consumeConfirm').isDisabled()));
+  await page.fill('#consumeText', '三个鸡蛋');
+  await page.waitForTimeout(150);
+  check('中文数字被解析为数量 3',
+    (await page.locator('.cs-note').first().innerText()).includes('剩 5枚'));
+  check('同义单位给出「请核对」提示而非静默换算',
+    (await page.locator('.cs-note').first().innerText()).includes('按 1个≈1枚 计'));
+  check('唯一匹配显示库存位置',
+    (await page.locator('.cs-only').first().innerText()).includes('冷藏室'));
+  check('解析完成后确认按钮可用',
+    (await page.locator('#consumeConfirm').isEnabled()));
+  check('确认前库存不变', (await qtyOf('i02')) === 8);
+  await page.click('#consumeConfirm');
+  await page.waitForTimeout(200);
+  check('确认后自动核减库存 8→5', (await qtyOf('i02')) === 5);
+
+  await page.click('[data-act="openConsume"]');
+  await page.fill('#consumeText', '半斤五花肉');
+  await page.waitForTimeout(150);
+  check('重量单位按 1斤=500克 换算',
+    (await page.locator('.cs-note').first().innerText()).includes('1斤 = 500克') &&
+    (await page.locator('.cs-note').first().innerText()).includes('剩 150克'));
+  await page.click('#consumeConfirm');
+  await page.waitForTimeout(200);
+  check('重量消耗确认后扣减 400→150克', (await qtyOf('i06')) === 150);
+
+  await page.click('[data-act="openConsume"]');
+  await page.fill('#consumeText', '2个五花肉');
+  await page.waitForTimeout(150);
+  check('不可换算的单位阻止确认并提示',
+    (await page.locator('#consumeConfirm').isDisabled()) &&
+    (await page.locator('.cs-note').first().innerText()).includes('不能直接换算'));
+  await page.fill('#consumeUnit_0', '克');
+  await page.fill('#consumeQty_0', '50');
+  await page.waitForTimeout(150);
+  check('用户改单位/数量后重新计算并可确认',
+    (await page.locator('#consumeConfirm').isEnabled()) &&
+    (await page.locator('.cs-note').first().innerText()).includes('剩 100克'));
+  await page.click('#consumeConfirm');
+  await page.waitForTimeout(200);
+  check('修正后的消耗扣减 150→100克', (await qtyOf('i06')) === 100);
+
+  await page.click('[data-act="openConsume"]');
+  await page.fill('#consumeText', '两杯酸奶');
+  await page.waitForTimeout(150);
+  check('同名多位置列出候选供选择',
+    (await page.locator('.cs-cand').count()) === 2);
+  await page.locator('.cs-cand').nth(1).click();
+  await page.waitForTimeout(120);
+  check('切换候选后指向门储物格',
+    (await page.locator('.cs-only, .cs-cand.on').last().innerText()).includes('门'));
+  await page.fill('#consumeText', '鸡蛋');
+  await page.waitForTimeout(150);
+  check('未写数量时默认按 1 计并提示',
+    (await page.locator('.cs-note').first().innerText()).includes('先按 1 计'));
+  await closeOverlay(page);
+  check('关闭窗口不会偷偷扣减库存', (await qtyOf('i02')) === 5);
 
   // ------------------------------------------------------------------
   section('③ 厨房页：厨具 / 调味品 / 常备食材');
@@ -280,7 +376,7 @@ try {
 
   // 第 1 项：温度是大热区按钮，点击弹出设置面板
   check('分区温度行是可点击按钮',
-    (await page.locator('.comp-head.temp-hot[data-act="editTemp"]').count()) >= 2);
+    (await page.locator('.comp-head.temp-hot[data-act="editTemp"]').count()) >= 1);
   await page.locator('.comp-head.temp-hot').first().click();
   await page.waitForTimeout(250);
   check('点击温度弹出设置面板（含预设温度）',
@@ -325,9 +421,15 @@ try {
     await page.click('.ext-open-hint');
     await page.waitForTimeout(250);
   }
-  check('冰箱展示含左右门方向标识',
-    (await page.locator('.door-unit.dl').count()) > 0 &&
-    (await page.locator('.door-unit.dr').count()) > 0);
+  check('主页面只显示当前层的门入口（含左右方向）',
+    (await page.locator('.door-entry.dr').count()) > 0 &&
+    (await page.locator('.door-entry.dl').count()) === 0);
+  await page.locator('.door-entry').first().click();
+  await page.waitForTimeout(200);
+  check('二级页门头带开门方向标识',
+    (await page.locator('.door-page .dph-sub').innerText()).includes('右开'));
+  await page.click('[data-act="backFromDoor"]');
+  await page.waitForTimeout(150);
 
   // 第 2 项：连续增删门，门数正确（不虚增）
   await page.click('.fridge-actions [data-act="openManual"]');
@@ -415,8 +517,8 @@ try {
   await closeOverlay(page);
   await page.click('.tab[data-id="fridge"]');
   await page.waitForTimeout(250);
-  check('顶部是带文字的工具胶囊（盘点/建模）',
-    (await page.locator('.nav-actions .tool-chip').count()) === 2);
+  check('顶部是带文字的工具胶囊（盘点/消耗/建模）',
+    (await page.locator('.nav-actions .tool-chip').count()) === 3);
   check('顶部已去掉独立的拍照图标按钮',
     (await page.locator('.nav-actions [data-act="camera"]').count()) === 0);
   check('盘点角标是胶囊内数字而非覆盖图标',
@@ -443,9 +545,9 @@ try {
     await page.click('.ext-open-hint'); await page.waitForTimeout(250);
   }
   // 门定义还在但门格删空 → 展示区不应渲染门单元
-  check('没有储物格的门不展示门单元',
-    doorsLeft > 0 && (await page.locator('.door-unit').count()) === 0,
-    `剩余门定义=${doorsLeft}，门单元=${await page.locator('.door-unit').count()}`);
+  check('没有储物格的门不展示门入口',
+    doorsLeft > 0 && (await page.locator('.door-entry').count()) === 0,
+    `剩余门定义=${doorsLeft}，门入口=${await page.locator('.door-entry').count()}`);
 
   // 第 4 项：分区可上下移动
   await closeOverlay(page);
@@ -514,8 +616,16 @@ try {
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.tab[data-id="fridge"]');
-  if (await page.locator('.ext-open-hint').count()) {
-    await page.click('.ext-open-hint'); await page.waitForTimeout(250);
+  // 单层开启后要先打开图片所在的那一个间室（分区顺序在前面的测试里调整过）
+  const extDoors = await page.locator('.ext-door').count();
+  for (let i = 0; i < extDoors; i++) {
+    await page.locator('.ext-door').nth(i).click();
+    await page.waitForTimeout(180);
+    if (await page.locator('.fitem .zoomable').count()) break;
+    if (await page.locator('.fridge-collapse[data-act="closeComp"]').count()) {
+      await page.click('.fridge-collapse[data-act="closeComp"]');
+      await page.waitForTimeout(120);
+    }
   }
   const zoomable = page.locator('.fitem .zoomable').first();
   if (await zoomable.count()) {

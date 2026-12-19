@@ -55,8 +55,12 @@ const SCHEMA = 2;
 const DAY = 86400000;
 
 let state = load() || seedState();
-/* 第八轮：冰箱页 UI 状态（不持久化）。默认收起为冰箱外观，点门展开内部。 */
-const ui = { fridgeOpen: false, focusComp: null };
+/* 第九轮：冰箱页 UI 状态（不持久化）。
+   - openComp  当前展开的间室 id，一次只开一个（关闭冰箱外形后仍是单层视图）
+   - collapsed 当前间室内被手动收起的层 id（支持「单独开启单层」）
+   - doorPage  门格二级页 { compId, doorId }；门格不再挤占主页面高度
+   - focusComp 展开后需要滚动定位的间室序号 */
+const ui = { openComp: null, collapsed: new Set(), doorPage: null, focusComp: null };
 
 function seedState() {
   return {
@@ -443,6 +447,7 @@ function renderNav() {
       <button class="tool-chip ${pend.length ? 'has-dot' : ''}" data-act="openCheckin">
         ${I.bell}<span>盘点</span>${pend.length ? `<b>${pend.length}</b>` : ''}
       </button>
+      <button class="tool-chip accent" data-act="openConsume">${I.minus}<span>消耗</span></button>
       <button class="tool-chip accent" data-act="model">${I.layers}<span>建模</span></button>`;
   } else if (c.actions === 'kit') {
     actions = `<button class="tool-chip accent" data-act="addKit">${I.plus}<span>添加</span></button>`;
@@ -596,12 +601,13 @@ function renderFridgeExterior() {
       const slot = findSlot(i.shelf);
       return slot && slot.comp.id === c.id;
     }).length;
+    const doorCount = (c.doors || []).filter(d => (d.shelves || []).length).length;
     const type = compTypeOf(c.type);
-    return `<button class="ext-door ext-type-${esc(c.type)}" data-act="openFridge" data-ci="${ci}"
-              title="打开${esc(c.name)}">
+    return `<button class="ext-door ext-type-${esc(c.type)} ${ui.openComp === c.id ? 'is-open' : ''}" data-act="openFridge" data-ci="${ci}"
+              title="单独打开${esc(c.name)}">
       <span class="ext-door-name">${esc(c.name)}</span>
       <span class="ext-door-temp">${esc(c.temp)}</span>
-      <span class="ext-door-meta">${n} 件 · ${type.label}</span>
+      <span class="ext-door-meta">${n} 件 · ${type.label}${doorCount ? ` · ${doorCount} 扇门` : ''}</span>
       <span class="ext-handle ${c.type === 'freezer' ? 'low' : ''}"></span>
       ${type.freeze ? '<span class="ext-snow">❄</span>' : ''}
     </button>`;
@@ -612,7 +618,7 @@ function renderFridgeExterior() {
       <div class="ext-fridge style-${esc(f.style || 'double')}">
         <div class="ext-body">${comps}</div>
       </div>
-      <button class="ext-open-hint" data-act="openFridge">${I.door} 点击冰箱门查看内部</button>
+      <button class="ext-open-hint" data-act="openFridge">${I.door} 点某一扇门，只打开这一层</button>
     </div>
     <div class="ext-legend">
       <span>${I.fridge} ${esc(f.style ? styleLabel(f.style) : '自定义')} · ${f.compartments.length} 个间室</span>
@@ -620,72 +626,100 @@ function renderFridgeExterior() {
     </div>`;
 }
 
-function renderFridge() {
+/**
+ * 第九轮第 1/2 项：一次只打开一层。
+ * - 门格不再内联在主页面，改为「门格入口」按钮，点开进二级页；
+ * - 每层板可单独收起，方便只盯住某一层看。
+ */
+function renderOpenComp(c) {
   const fridge = state.fridge;
-
-  const compsHTML = fridge.compartments.map(c => {
-    /* 柜内层：第七轮加层号徽标，强化与真实冰箱分层的对应 */
-    const shelves = (c.shelves || []).map((sh, si) => {
-      const items = state.items.filter(i => i.shelf === sh.id);
-      const chips = items.length ? items.map(itemChip).join('')
-        : `<div class="shelf-empty">${I.grid} 拖动食材到此处 / 点击层添加</div>`;
-      return `<div class="shelf shelf-tier" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
-        <div class="shelf-label"><span class="tier-no">${si + 1}</span><span class="dot"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}</div>
-        <div class="shelf-items">${chips}</div>
-      </div>`;
-    }).join('');
-
-    /* 第 5 项：没有储物格的门不展示（空门不渲染） */
-    const visibleDoors = (c.doors || []).filter(d => (d.shelves || []).length > 0);
-    /* 门储物格：独立成一列，模拟开门视角；第六轮加左右/门轴标识 */
-    const doors = visibleDoors.map(d => {
-      const dshelves = (d.shelves || []).map((sh, si) => {
-        const items = state.items.filter(i => i.shelf === sh.id);
-        const chips = items.length ? items.map(itemChip).join('')
-          : `<div class="shelf-empty sm">空</div>`;
-        return `<div class="shelf door-shelf" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
-          <div class="shelf-label"><span class="tier-no sm">${si + 1}</span><span class="dot door"></span>${esc(sh.name)}
-            <button class="door-add" data-act="addToShelf" data-id="${sh.id}" title="添加到${esc(sh.name)}">${I.plus}</button>
-          </div>
-          <div class="shelf-items">${chips}</div>
-        </div>`;
-      }).join('');
-      const dcount = (d.shelves || []).reduce((n, sh) => n + state.items.filter(i => i.shelf === sh.id).length, 0);
-      const sideCls = d.side === 'left' ? 'dl' : d.side === 'right' ? 'dr' : 'ds';
-      const hingeCls = d.hinge === 'right' ? 'hinge-r' : 'hinge-l';
-      return `<div class="door-unit ${sideCls} ${hingeCls}">
-        <div class="door-head"><span class="hinge-ico">${d.hinge === 'right' ? '↪' : '↩'}</span>${I.door}<span>${esc(d.name)}</span><i>${hingeText(d)} · ${dcount}件</i></div>
-        <div class="door-body">${dshelves}</div>
-      </div>`;
-    }).join('');
-
-    const hasDoor = visibleDoors.length > 0;
-    const layerCount = (c.shelves || []).length + visibleDoors.reduce((n,d)=>n+(d.shelves||[]).length,0);
-    /* 温度整行可点：包成大热区按钮（第 1 项） */
-    const ci = fridge.compartments.indexOf(c);
-
-    return `<div class="compartment ${c.type === 'freezer' ? 'freezer' : ''}" data-comp="${c.id}">
-      <button class="comp-head temp-hot" data-act="editTemp" data-ci="${ci}" title="点击设置${esc(c.name)}温度">
-        <span>${esc(c.name)} <span class="temp-edit-ico">${I.edit}</span></span>
-        <span class="cnt">${esc(c.temp)} · ${layerCount}位</span>
-      </button>
-      <div class="comp-body">
-        <div class="comp-main">${shelves}</div>
-        ${hasDoor ? `<div class="comp-door">${doors}</div>` : ''}
+  const ci = fridge.compartments.indexOf(c);
+  const shelfHTML = (c.shelves || []).map((sh, si) => {
+    const items = state.items.filter(i => i.shelf === sh.id);
+    const collapsed = ui.collapsed.has(sh.id);
+    const chips = collapsed ? ''
+      : (items.length ? items.map(itemChip).join('')
+        : `<div class="shelf-empty">${I.grid} 拖动食材到此处 / 点击层添加</div>`);
+    return `<div class="shelf shelf-tier ${collapsed ? 'is-collapsed' : ''}" data-shelf="${sh.id}" data-act="addToShelf" data-id="${sh.id}">
+      <div class="shelf-label">
+        <span class="tier-no">${si + 1}</span><span class="dot"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}
+        <span class="shelf-num">${items.length}件</span>
+        <button class="shelf-fold" data-act="foldShelf" data-id="${sh.id}"
+          title="${collapsed ? '展开' : '收起'}这一层">${collapsed ? I.down : I.up}</button>
       </div>
+      <div class="shelf-items">${chips}</div>
     </div>`;
   }).join('');
 
-  const expiringItems = state.items.filter(i => i.expire <= 2);
-  const expiring = expiringItems.length;
+  /* 门只在主页面留一个入口，门内食材去二级页看，主页面高度大幅缩短 */
+  const doorHTML = (c.doors || []).filter(d => (d.shelves || []).length).map(d => {
+    const n = (d.shelves || []).reduce((sum, sh) => sum + state.items.filter(i => i.shelf === sh.id).length, 0);
+    return `<button class="door-entry ${d.side === 'left' ? 'dl' : d.side === 'right' ? 'dr' : 'ds'} ${d.hinge === 'right' ? 'hinge-r' : ''}"
+              data-act="openDoorPage" data-ci="${ci}" data-di="${c.doors.indexOf(d)}">
+      <span class="hinge-ico">${d.hinge === 'right' ? '↪' : '↩'}</span>
+      ${I.door}<span class="de-name">${esc(d.name)}</span>
+      <span class="de-meta">${(d.shelves || []).length} 格 · ${n} 件</span>${I.right}
+    </button>`;
+  }).join('');
+
+  const layerCount = (c.shelves || []).length + (c.doors || []).reduce((n, d) => n + (d.shelves || []).length, 0);
+  return `<div class="compartment ${c.type === 'freezer' ? 'freezer' : ''}" data-comp="${c.id}">
+    <button class="comp-head temp-hot" data-act="editTemp" data-ci="${ci}" title="点击设置${esc(c.name)}温度">
+      <span>${esc(c.name)} <span class="temp-edit-ico">${I.edit}</span></span>
+      <span class="cnt">${esc(c.temp)} · ${layerCount}位</span>
+    </button>
+    <div class="comp-body compact">
+      <div class="comp-main">${shelfHTML}</div>
+      ${doorHTML ? `<div class="comp-door-entry">${doorHTML}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+/** 第九轮第 2 项：门格二级页 */
+function renderDoorPage() {
+  const dp = ui.doorPage;
+  const comp = state.fridge.compartments[dp.compId];
+  const door = comp && comp.doors[dp.doorId];
+  if (!comp || !door) { ui.doorPage = null; return renderFridge(); }
+  const title = `${comp.name} · ${door.name}`;
+  const shelves = (door.shelves || []).map((sh, si) => {
+    const items = state.items.filter(i => i.shelf === sh.id);
+    const chips = items.length ? items.map(itemChip).join('')
+      : `<div class="shelf-empty sm">这一格是空的，点右上角 ＋ 添加</div>`;
+    return `<div class="shelf door-shelf" data-shelf="${sh.id}">
+      <div class="shelf-label"><span class="tier-no sm">${si + 1}</span><span class="dot door"></span>${esc(sh.name)}${sh.note ? ' · ' + esc(sh.note) : ''}
+        <span class="shelf-num">${items.length}件</span>
+        <button class="door-add" data-act="addToShelf" data-id="${sh.id}" title="添加到${esc(sh.name)}">${I.plus}</button>
+      </div>
+      <div class="shelf-items">${chips}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="door-page">
+      <div class="door-page-nav">
+        <button class="back-btn" data-act="backFromDoor">${I.right}<span>返回${esc(comp.name)}</span></button>
+        <span class="door-page-step">门格二级页</span>
+      </div>
+      <div class="door-page-head">
+        <div class="dph-title">${I.door} ${esc(title)}</div>
+        <div class="dph-sub">${hingeText(door)} · ${(door.shelves || []).length} 个储物格 · ${state.items.filter(i => (door.shelves || []).some(sh => sh.id === i.shelf)).length} 件食材</div>
+      </div>
+      <div class="door-page-body">${shelves}</div>
+      <div class="hint-card">
+        ${I.hand}
+        <div>门格里通常是饮料、酱料、鸡蛋这类高频取放的东西。点食材可改数量、换层、拍实拍图或删除；拖动食材可移入其他格。</div>
+      </div>
+    </div>`;
+}
+
+function renderFridge() {
+  const fridge = state.fridge;
+  const open = fridge.compartments.find(c => c.id === ui.openComp);
   const pend = pendingReminders();
-  /* 第 6 项：临期精简为标题行的一个按钮 */
+  const expiring = state.items.filter(i => i.expire <= 2).length;
   const expiringBtn = `<button class="expiring-chip ${expiring ? 'has' : ''}" data-act="openExpiring"
       title="查看临期 / 过期食物">${I.clock} 临期${expiring ? ` <b>${expiring}</b>` : ''}</button>`;
-  /* 第 2 项：默认收起为冰箱外观；点门展开。收起时隐藏柜内层细节 */
-  const collapseToggle = `<button class="fridge-collapse" data-act="toggleFridge">
-      ${ui.fridgeOpen ? '收起冰箱' : '展开内部'} ${ui.fridgeOpen ? I.up : I.down}
-    </button>`;
 
   return `
     ${pend.length ? renderReminderStrip() : ''}
@@ -699,18 +733,20 @@ function renderFridge() {
           </button>
         </div>
       </div>
-      ${ui.fridgeOpen ? compsHTML : renderFridgeExterior()}
+      ${open ? renderOpenComp(open) : renderFridgeExterior()}
       <div class="fridge-actions">
-        ${collapseToggle}
+        <button class="fridge-collapse" data-act="${open ? 'closeComp' : 'openFridge'}">
+          ${open ? '关上这层查看外观' : '打开冷藏室'} ${open ? I.up : I.down}
+        </button>
         <button class="btn ghost" data-act="camera">${I.camera} 拍照建模</button>
         <button class="btn dark" data-act="openManual">${I.layers} 手动建模</button>
       </div>
     </div>
     <div class="hint-card">
       ${I.hand}
-      <div>${ui.fridgeOpen
-        ? '层号 <b>1、2、3…</b> 对应从上到下的真实层板；门上标注左右与开门方向。拖动食材可换层或进门格，点卡片可改数量、换层、拍实拍图或删除。'
-        : '这是你冰箱的<b>关门外观</b>。点任意间室（或「展开内部」）打开查看每层存放的食材；未保存的改动不会丢失。'}</div>
+      <div>${open
+        ? '当前<b>只打开这一层</b>，点层标题右侧箭头可单独收起某层；门格已移到二级页，点上方门入口查看。拖动食材可换层或进门格。'
+        : '这是你冰箱的<b>关门外观</b>。点某一扇门只打开对应那一层，不会一次打开所有门；未保存的改动不会丢失。'}</div>
     </div>`;
 }
 
@@ -756,6 +792,227 @@ function shelfName(id) {
     }
   }
   return '未知位置';
+}
+
+/* ============================================================
+   第九轮第 3 项：食材消耗快速输入
+   输入「三个鸡蛋」→ 解析数量/单位 → 匹配库存位置 → 展示换算说明
+   → 用户确认后才扣减。所有非等值换算都显式提示，绝不静默改动库存。
+   ============================================================ */
+const CN_DIGIT = { 零:0, 〇:0, 一:1, 二:2, 两:2, 三:3, 四:4, 五:5, 六:6, 七:7, 八:8, 九:9 };
+const UNIT_ALIAS = {
+  '个':'个','枚':'个','只':'个','颗':'个','支':'个',
+  '根':'根','条':'根','头':'个','把':'把','张':'个','片':'片',
+  '盒':'盒','袋':'袋','瓶':'瓶','罐':'罐','杯':'杯','块':'块',
+  'g':'克','克':'克','kg':'千克','千克':'千克','公斤':'千克',
+  '斤':'斤','两':'两','ml':'毫升','毫升':'毫升','l':'升','升':'升'
+};
+const WEIGHT_UNIT = { '克':1, '千克':1000, '斤':500, '两':50 };
+const VOLUME_UNIT = { '毫升':1, '升':1000 };
+const CONSUME_ALIAS = {
+  '蛋':'鸡蛋', '鸡蛋':'鸡蛋', '番茄':'西红柿', '西红柿':'西红柿',
+  '土豆':'土豆', '马铃薯':'土豆', '白菜':'大白菜', '五花':'五花肉',
+  '鸡胸':'鸡胸肉', '鸡肉':'鸡胸肉', '虾':'虾仁', '鱼':'三文鱼'
+};
+const NUM_CHARS = '[0-9]+(?:\\.[0-9]+)?|[零〇一二两三四五六七八九十百半]+';
+const UNIT_CHARS = '毫升|千克|公斤|[A-Za-z]+|[个枚只颗根条头把张片盒袋瓶罐杯块支克斤两升]';
+
+function cnToNumber(s) {
+  if (!s) return null;
+  if (/^[0-9]+(\.[0-9]+)?$/.test(s)) return Number(s);
+  if (s === '半') return 0.5;
+  let section = 0, digit = 0;
+  for (const ch of s) {
+    if (CN_DIGIT[ch] != null) digit = CN_DIGIT[ch];
+    else if (ch === '十') { section += (digit || 1) * 10; digit = 0; }
+    else if (ch === '百') { section += (digit || 1) * 100; digit = 0; }
+    else return null;
+  }
+  return section + digit;
+}
+
+/** 数量换算：可换算返回结果与说明；不可换算或单位缺失返回 ok:false，由用户决定 */
+function convertAmount(qty, from, to) {
+  const a = UNIT_ALIAS[String(from || '').toLowerCase()] || String(from || '');
+  const b = UNIT_ALIAS[String(to || '').toLowerCase()] || String(to || '');
+  if (!b) return { ok:false, note:'库存单位为空，请先在食材卡片里补全单位' };
+  if (!a) return { ok:true, value:qty, note:`未写单位，按库存单位「${to}」计` };
+  /* 同义单位也要说明（个/枚、条/根等），避免用户以为系统悄悄改了口径 */
+  if (a === b) return {
+    ok:true, value:qty,
+    note: (from && to && String(from) !== String(to))
+      ? `按 1${from}≈1${to} 计，请核对` : ''
+  };
+  if (WEIGHT_UNIT[a] && WEIGHT_UNIT[b]) {
+    const rate = WEIGHT_UNIT[a] / WEIGHT_UNIT[b];
+    return { ok:true, value:Math.round(qty * rate * 100) / 100,
+      note:`已换算：1${from} = ${Math.round(rate * 100) / 100}${to}` };
+  }
+  if (VOLUME_UNIT[a] && VOLUME_UNIT[b]) {
+    const rate = VOLUME_UNIT[a] / VOLUME_UNIT[b];
+    return { ok:true, value:Math.round(qty * rate * 100) / 100,
+      note:`已换算：1${from} = ${Math.round(rate * 100) / 100}${to}` };
+  }
+  return { ok:false, note:`「${from}」和库存单位「${to}」不能直接换算，请修改数量或单位` };
+}
+
+function matchConsumeItems(name, preferUnit) {
+  const key = String(name || '').replace(/[的了呀啊吧]/g, '').trim();
+  const target = CONSUME_ALIAS[key] || key;
+  if (!target) return [];
+  const want = UNIT_ALIAS[String(preferUnit || '').toLowerCase()];
+  const got = state.items.map(it => {
+    let score = 0;
+    if (it.name === target) score = 100;
+    else if (it.name.includes(target) || target.includes(it.name)) score = 50;
+    else return null;
+    if (want && UNIT_ALIAS[String(it.unit || '').toLowerCase()] === want) score += 20;
+    if (!isDoorSlot(it.shelf)) score += 3;
+    return { it, score };
+  }).filter(Boolean);
+  got.sort((a, b) => b.score - a.score);
+  return got.map(x => x.it);
+}
+
+/** 解析一段文本：支持「三个鸡蛋」「200克鸡胸肉」「鸡蛋3个」「鸡蛋」 */
+function parseConsumeSegment(raw) {
+  const text = String(raw).trim().replace(/\s+/g, '');
+  if (!text) return null;
+  const reA = new RegExp(`^(${NUM_CHARS})(?:(${UNIT_CHARS}))?(.+)$`);
+  const reB = new RegExp(`^(.+?)(${NUM_CHARS})(?:(${UNIT_CHARS}))?$`);
+  let name = text, num = '1', unit = '', partial = false;
+  const a = text.match(reA);
+  const b = !a && text.match(reB);
+  if (a) { num = a[1]; unit = a[2] || ''; name = a[3]; }
+  else if (b) { name = b[1]; num = b[2]; unit = b[3] || ''; }
+  else partial = true;
+  const qty = cnToNumber(num);
+  if (qty == null || qty <= 0 || !name) return null;
+  const matches = matchConsumeItems(name, unit);
+  return {
+    raw: text, name, qty, unit, matches, sel: 0,
+    editQty: qty, editUnit: unit, partial
+  };
+}
+
+function parseConsumeText(text) {
+  return String(text || '').split(/[,，、;；\n]+/)
+    .map(parseConsumeSegment).filter(Boolean).slice(0, 8);
+}
+
+let consumeDraft = [];
+
+function consumeCalc(seg) {
+  const it = seg.matches[seg.sel];
+  if (!it) return { ok:false, note:'没有匹配的库存食材，试试更完整的名称' };
+  const conv = convertAmount(seg.editQty, seg.editUnit, it.unit);
+  if (!conv.ok) return { ok:false, note:conv.note, item:it };
+  const value = Math.round(conv.value * 100) / 100;
+  const after = Math.round((Number(it.qty || 0) - value) * 100) / 100;
+  const notes = [];
+  if (conv.note) notes.push(conv.note);
+  if (seg.partial) notes.push('没识别到数量，先按 1 计');
+  if (after <= 0) notes.push('扣完为 0，将从冰箱移除该食材');
+  else notes.push(`库存 ${it.qty || 0}${it.unit || ''} → 剩 ${after}${it.unit || ''}`);
+  return { ok:true, value, after, item:it, note:notes.join(' · ') };
+}
+
+function openConsume() {
+  consumeDraft = [];
+  openSheet(`
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">快速消耗食材</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">用了什么直接说，不用翻到食材卡片里改</div>
+      </div>
+      <button class="sheet-close" data-act="close">${I.x}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>例如</label>
+        <input class="input" id="consumeText" autocomplete="off" placeholder="三个鸡蛋、200克鸡胸肉、2瓶气泡水">
+        <div class="consume-examples">
+          <button class="cheat" data-act="consumeExample" data-v="三个鸡蛋">三个鸡蛋</button>
+          <button class="cheat" data-act="consumeExample" data-v="200克鸡胸肉">200克鸡胸肉</button>
+          <button class="cheat" data-act="consumeExample" data-v="两根黄瓜">两根黄瓜</button>
+          <button class="cheat" data-act="consumeExample" data-v="鸡蛋3个">鸡蛋3个</button>
+        </div>
+      </div>
+      <div id="consumeResult"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn block" id="consumeConfirm" data-act="confirmConsume" disabled>确认扣减</button>
+    </div>`);
+  renderConsumePreview();
+}
+
+function renderConsumePreview() {
+  const box = $('#consumeResult');
+  if (!box) return;
+  const input = $('#consumeText');
+  if (input && !consumeDraft.length && input.value) consumeDraft = parseConsumeText(input.value);
+  if (!consumeDraft.length) {
+    box.innerHTML = `<div class="consume-tip">${I.hand}<span>输入后这里会显示识别结果、换算说明和要扣减的库存位置；<b>点确认前不会改动任何数据</b>。</span></div>`;
+    const btn = $('#consumeConfirm'); if (btn) btn.disabled = true;
+    return;
+  }
+  box.innerHTML = consumeDraft.map((seg, i) => {
+    const calc = consumeCalc(seg);
+    const cands = seg.matches.map((it, j) => {
+      const inDoor = isDoorSlot(it.shelf);
+      return `<button class="cs-cand ${seg.sel === j ? 'on' : ''}" data-act="consumePick" data-i="${i}" data-j="${j}">
+        ${inDoor ? I.door : I.fridge}<span>${esc(it.name)}</span><small>${esc(shelfName(it.shelf))} · ${esc(String(it.qty||0)+ (it.unit||''))}</small>
+      </button>`;
+    }).join('');
+    return `<div class="consume-card ${calc.ok ? '' : 'bad'}">
+      <div class="cs-top"><b>${esc(seg.raw)}</b><span>识别为 ${esc(seg.name)}</span>
+        <button class="cs-del" data-act="consumeDrop" data-i="${i}" title="移除这一项">${I.x}</button></div>
+      ${seg.matches.length > 1 ? `<div class="cs-cands">${cands}</div>`
+        : seg.matches.length === 1 ? `<div class="cs-only">${I.fridge} 唯一匹配：${esc(shelfName(seg.matches[0].shelf))}</div>`
+        : `<div class="cs-only bad-text">没找到同名食材，可在冰箱页先添加</div>`}
+      <div class="cs-edit">
+        <label>数量 <input class="input" type="number" step="0.5" min="0.5" value="${seg.editQty}" data-i="${i}" id="consumeQty_${i}"></label>
+        <label>单位 <input class="input" value="${esc(seg.editUnit)}" placeholder="${esc((seg.matches[seg.sel]||{}).unit||'')}" data-i="${i}" id="consumeUnit_${i}"></label>
+      </div>
+      <div class="cs-note ${calc.ok ? '' : 'bad-text'}" id="consumeNote_${i}">${esc(calc.note)}</div>
+    </div>`;
+  }).join('');
+  const allOk = consumeDraft.length > 0 && consumeDraft.every(s => consumeCalc(s).ok);
+  const btn = $('#consumeConfirm'); if (btn) btn.disabled = !allOk;
+}
+
+/** 数量/单位改动后只刷新说明，不重建输入框，避免输入焦点丢失 */
+function refreshConsumeNote(i) {
+  const seg = consumeDraft[i];
+  const note = $('#consumeNote_' + i);
+  const card = note && note.closest('.consume-card');
+  if (note && seg) {
+    const calc = consumeCalc(seg);
+    note.textContent = calc.note;
+    note.className = 'cs-note ' + (calc.ok ? '' : 'bad-text');
+    if (card) card.classList.toggle('bad', !calc.ok);
+  }
+  const btn = $('#consumeConfirm');
+  if (btn) btn.disabled = !consumeDraft.length || !consumeDraft.every(s => consumeCalc(s).ok);
+}
+
+function confirmConsume() {
+  const plan = consumeDraft.map(seg => ({ seg, calc: consumeCalc(seg) })).filter(x => x.calc.ok);
+  if (!plan.length) { toast('请先输入要消耗的食材'); return; }
+  let removed = 0, changed = 0;
+  plan.forEach(({ seg, calc }) => {
+    const it = state.items.find(x => x.id === calc.item.id);
+    if (!it) return;
+    if (calc.after <= 0) {
+      state.items = state.items.filter(x => x.id !== it.id); removed++;
+    } else {
+      it.qty = calc.after; changed++;
+    }
+    track('use', `消耗 ${seg.editQty}${seg.editUnit || it.unit || ''}「${it.name}」`);
+  });
+  closeSheet(); render();
+  toast(`已扣减 ${changed} 项${removed ? ` · 用完移除 ${removed} 项` : ''}`);
 }
 
 /* ============================================================
@@ -1096,7 +1353,7 @@ function renderTabs() {
 function render() {
   renderNav();
   $('#content').innerHTML =
-    state.tab === 'fridge'   ? renderFridge() :
+    state.tab === 'fridge'   ? (ui.doorPage ? renderDoorPage() : renderFridge()) :
     state.tab === 'kitchen'  ? renderKitchen() :
     state.tab === 'discover' ? renderDiscover() :
     renderMe();
@@ -2065,7 +2322,8 @@ function bindEvents() {
     const act = t.dataset.act;
 
     switch (act) {
-      case 'tab':        state.tab = t.dataset.id; render(); break;
+      case 'tab':        if (t.dataset.id !== 'fridge') ui.doorPage = null;
+                         state.tab = t.dataset.id; render(); break;
       case 'close':      closeSheet(); break;
       case 'recTab':     state.recTab = t.dataset.id; render(); break;
       case 'kitTab':     state.kitTab = t.dataset.id; render(); break;
@@ -2082,20 +2340,38 @@ function bindEvents() {
       case 'doScan':     doScan(); break;
       case 'itemMenu':   openItemMenu(t.dataset.id); break;
       case 'addToShelf': openAddItem(t.dataset.id); break;
-      /* 第 2 项：冰箱外观 ↔ 内部展开 */
-      case 'toggleFridge': ui.fridgeOpen = !ui.fridgeOpen; render(); break;
+      /* 第九轮第 1 项：一次只打开一层，点外观门/展开按钮都只开一个间室 */
       case 'openFridge': {
-        ui.fridgeOpen = true;
-        if (t.dataset.ci != null) ui.focusComp = Number(t.dataset.ci);
+        const list = state.fridge.compartments;
+        const ci = t.dataset.ci != null ? Number(t.dataset.ci) : 0;
+        const c = list[ci];
+        if (!c) break;
+        ui.openComp = (ui.openComp === c.id && t.dataset.ci != null) ? null : c.id;
+        ui.collapsed.clear();
+        ui.focusComp = ci;
         render();
-        /* 展开后滚动聚焦到目标分区 */
-        if (ui.focusComp != null) {
-          const el = document.querySelector(`[data-comp]`);
-          const comps = $$('.compartment');
-          if (comps[ui.focusComp]) comps[ui.focusComp].scrollIntoView({ behavior:'smooth', block:'center' });
+        if (ui.openComp) {
+          const el = $('.compartment');
+          if (el) el.scrollIntoView({ behavior:'smooth', block:'start' });
         }
         break;
       }
+      case 'closeComp': ui.openComp = null; ui.collapsed.clear(); render(); break;
+      /* 第九轮第 1 项：单个层板单独收起 */
+      case 'foldShelf': {
+        const id = t.dataset.id;
+        if (ui.collapsed.has(id)) ui.collapsed.delete(id); else ui.collapsed.add(id);
+        render();
+        break;
+      }
+      /* 第九轮第 2 项：门格二级页，返回主视图 */
+      case 'openDoorPage': {
+        ui.doorPage = { compId: Number(t.dataset.ci), doorId: Number(t.dataset.di) };
+        render();
+        $('#content').scrollIntoView({ behavior:'smooth', block:'start' });
+        break;
+      }
+      case 'backFromDoor': ui.doorPage = null; render(); break;
       /* 第 11 项：图片放大 */
       case 'zoomImage':  e.stopPropagation(); openImageZoom(t.dataset.src); break;
       case 'closeZoom':  closeSheet(); break;
@@ -2250,7 +2526,7 @@ function bindEvents() {
         if (compPlan) {
           state.fridge.compartments = compPlan;
           state.items = [];
-          ui.fridgeOpen = false; ui.focusComp = null;
+          ui.openComp = null; ui.collapsed.clear(); ui.doorPage = null; ui.focusComp = null;
           toast(`已切换：${styleLabel(t.dataset.v)} · 结构已重建，请重新录入食材`);
         } else {
           toast(`已切换：${styleLabel(t.dataset.v)}`);
@@ -2538,6 +2814,27 @@ function bindEvents() {
       /* 第 9 项：临期详情弹窗 */
       case 'openExpiring': openExpiring(); break;
 
+      /* 第九轮第 3 项：快速消耗 */
+      case 'openConsume': openConsume(); break;
+      case 'consumeExample': {
+        const el = $('#consumeText');
+        if (el) { el.value = t.dataset.v; consumeDraft = parseConsumeText(el.value); renderConsumePreview(); }
+        break;
+      }
+      case 'consumePick': {
+        const seg = consumeDraft[Number(t.dataset.i)];
+        if (seg) { seg.sel = Number(t.dataset.j); renderConsumePreview(); }
+        break;
+      }
+      case 'consumeDrop': {
+        consumeDraft.splice(Number(t.dataset.i), 1);
+        const el = $('#consumeText');
+        if (!consumeDraft.length && el) el.value = '';
+        renderConsumePreview();
+        break;
+      }
+      case 'confirmConsume': confirmConsume(); break;
+
       /* ---------- 周期盘点提醒 ---------- */
       case 'openCheckin': {
         /* 未指定分类时，按当前所在页推断默认盘点对象 */
@@ -2651,6 +2948,22 @@ function bindEvents() {
   document.addEventListener('input', e => {
     const t = e.target;
     const rp = window.__rp;
+
+    /* 第九轮第 3 项：消耗输入实时解析，但确认前不写库存 */
+    if (t.id === 'consumeText') {
+      consumeDraft = parseConsumeText(t.value);
+      renderConsumePreview();
+      return;
+    }
+    if (t.id && /^consume(Qty|Unit)_\d+$/.test(t.id)) {
+      const i = Number(t.dataset.i);
+      if (consumeDraft[i]) {
+        if (t.id.startsWith('consumeQty_')) consumeDraft[i].editQty = Number(t.value);
+        else consumeDraft[i].editUnit = t.value;
+        refreshConsumeNote(i);
+      }
+      return;
+    }
 
     /* 菜谱表单：实时写入数据源 */
     if (rp) {
