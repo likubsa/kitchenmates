@@ -586,6 +586,25 @@ function styleLabel(k) {
   return s ? s.label : '自定义';
 }
 /** 门朝向提示文案：以人为基准 */
+/** 第十一轮第 1 项：每种门型画一个明确的线条图标，避免空白框 */
+function styleIconSVG(k) {
+  const box = (inner) => `<svg class="so-ico" viewBox="0 0 26 32" aria-hidden="true">
+    <rect x="3" y="2" width="20" height="28" rx="2.5" fill="#EEF4F8" stroke="currentColor" stroke-width="1.8"/>
+    ${inner}
+  </svg>`;
+  switch (k) {
+    case 'single': return box(`<path d="M7 4V28M18 14h4"/>`);                       // 单门 + 把手
+    case 'double': return box(`<path d="M4 16h18M18 8h3"/>`);                       // 上1门下1门
+    case 'three':  return box(`<path d="M4 11h18M4 21h18"/>`);                      // 上中下三段
+    case 'side-by-side': return box(`<path d="M13 3v26M7 14h2M17 14h2"/>`);          // 左右两扇
+    case 'four':   return box(`<path d="M13 3v26M4 16h18"/>`);                       // 十字四门
+    case 'french': return box(`<path d="M13 3v12M4 15h18M4 17h18"/>`);               // 上对开 + 下抽屉
+    case 'japanese': return box(`<path d="M4 9h18M4 16h18M4 23h18"/>`);              // 多室分层
+    case 'custom': return box(`<path d="M4 16h18M13 7v18" stroke-dasharray="3 2"/>`); // 自定义
+    default:       return box(`<path d="M4 16h18"/>`);
+  }
+}
+
 function hingeText(door) {
   const side = door.side === 'left' ? '左门' : door.side === 'right' ? '右门' : '门';
   const hinge = door.hinge === 'right' ? '右开' : '左开';
@@ -730,9 +749,7 @@ function renderFridge() {
         <div class="fridge-heading">
           <div class="fridge-name">${I.fridge} ${esc(fridge.name)}</div>
           <div class="fridge-summary">
-            <button class="fridge-style-tag" data-act="openManual" title="冰箱样式：${styleLabel(fridge.style)}，点击调整">
-              ${styleLabel(fridge.style)} ${I.right}
-            </button>
+            <span class="fridge-style-tag" title="当前冰箱样式">${styleLabel(fridge.style)}</span>
             <span>${fridge.compartments.length} 间室 · ${state.items.length} 件食材${expiring ? ` · <b>${expiring} 临期</b>` : ''}</span>
           </div>
         </div>
@@ -1792,12 +1809,12 @@ function openManualModel() {
         <div class="style-picker">
           ${(typeof FRIDGE_STYLES !== 'undefined' ? FRIDGE_STYLES : []).map(s => `
             <button class="style-opt ${activeStyle === s.k ? 'on' : ''}" data-act="setFridgeStyle" data-v="${s.k}">
-              <span class="so-ico so-${s.k}"></span>
+              ${styleIconSVG(s.k)}
               <b>${s.label}</b>
               <i>${s.doors}</i>
             </button>`).join('')}
           <button class="style-opt custom ${activeStyle === 'custom' ? 'on' : ''}" data-act="setFridgeStyle" data-v="custom">
-            <span class="so-ico so-custom"></span><b>自定义</b><i>沿用当前分区</i>
+            ${styleIconSVG('custom')}<b>自定义</b><i>沿用当前分区</i>
           </button>
         </div>
         ${styleDiagramHTML(activeStyle)}
@@ -1861,7 +1878,7 @@ function openManualModel() {
                   </div>
                   ${(d.shelves||[]).map((sh, si) => `
                     <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;padding-left:8px">
-                      <span style="font-size:10.5px;color:var(--muted);width:44px;flex:none">${esc(sh.name)}</span>
+                      <input class="input door-shelf-name" style="padding:5px 8px;font-size:11.5px" value="${esc(sh.name)}" placeholder="格名" data-act="renameDoorShelf" data-ci="${ci}" data-di="${di}" data-si="${si}" data-field="name">
                       <input class="input" style="padding:5px 8px;font-size:11.5px" value="${esc(sh.note||'')}" placeholder="备注" data-act="renameDoorShelf" data-ci="${ci}" data-di="${di}" data-si="${si}" data-field="note">
                       <button class="sheet-close" data-act="delDoorShelf" data-ci="${ci}" data-di="${di}" data-si="${si}">${I.x}</button>
                     </div>`).join('')}
@@ -2609,9 +2626,16 @@ function bindEvents() {
       case 'addDoorShelf': {
         const ci = Number(t.dataset.ci), di = Number(t.dataset.di);
         const d = state.fridge.compartments[ci].doors[di];
-        const shName = `第${d.shelves.length + 1}格`;
-        d.shelves.push({ id: uid('dsh_'), name: shName, note: '' });
-        refreshManualModel(); toast(`已增加：${shName}`); break;
+        /* 第十一轮第 2 项：保持 上/中/下 的命名习惯，新格插到「下门格」之前 */
+        const names = d.shelves.map(sh => sh.name);
+        let shName, pos = d.shelves.length;
+        if (!names.length) shName = '上门格';
+        else if (names.length === 1) shName = '下门格';
+        else if (names.includes('上门格') && names.includes('下门格') && !names.includes('中门格')) {
+          shName = '中门格'; pos = names.indexOf('下门格');
+        } else shName = `第${names.length + 1}格`;
+        d.shelves.splice(pos, 0, { id: uid('dsh_'), name: shName, note: '' });
+        refreshManualModel(); toast(`已增加：${shName}（名称可改）`); break;
       }
       case 'delDoorShelf': {
         const ci = Number(t.dataset.ci), di = Number(t.dataset.di), si = Number(t.dataset.si);

@@ -1091,16 +1091,8 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
 .style-opt.on { border-color:var(--accent,#DD6238); background:#FDF0E9; box-shadow:0 0 0 2px rgba(221,98,56,.12); }
 .style-opt b { font-size:11px; font-weight:700; }
 .style-opt i { font-size:8.5px; font-style:normal; color:var(--muted); line-height:1.2; text-align:center; }
-.so-ico { width:26px; height:32px; border:2px solid #7E96A6; border-radius:4px; position:relative; background:linear-gradient(#EEF4F8,#DCE8F0); }
-.so-ico::before { content:""; position:absolute; background:#7E96A6; }
-.so-single::before { left:4px; top:0; bottom:0; width:2px; }
-.so-single::after { content:""; position:absolute; right:4px; top:13px; width:6px; height:2px; background:#7E96A6; }
-.so-side-by-side::before { left:50%; top:0; bottom:0; width:2px; transform:translateX(-50%); }
-.so-side-by-side::after { content:""; position:absolute; left:6px; right:6px; top:14px; height:2px; background:#7E96A6; }
-.so-double::before { left:4px; top:0; bottom:0; width:2px; }
-.so-double::after { content:""; position:absolute; left:3px; right:3px; top:50%; height:2px; background:#7E96A6; }
-.so-four::before { left:50%; top:0; bottom:0; width:2px; transform:translateX(-50%); }
-.so-four::after { content:""; position:absolute; left:3px; right:3px; top:50%; height:2px; background:#7E96A6; }
+svg.so-ico { width:26px; height:32px; flex:none; color:#7E96A6; }
+.style-opt.on svg.so-ico { color:#B4512C; }
 .field-hint { font-size:10.5px; line-height:1.55; color:var(--muted); margin-top:8px; }
 
 /* 门朝向设置（左右 / 门轴） */
@@ -1228,9 +1220,8 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
   box-shadow:0 10px 26px rgba(60,50,35,.16), inset 0 1px 0 rgba(255,255,255,.9);
 }
 .ext-body { display:flex; flex-direction:column; gap:5px; }
-.ext-fridge.style-side-by-side .ext-body,
-.ext-fridge.style-four .ext-body,
-.ext-fridge.style-french .ext-body { flex-direction:row; }
+/* 只有真正的左右对开门才横向排列；十字四门/法式多门是上冷藏下抽屉，必须纵向 */
+.ext-fridge.style-side-by-side .ext-body { flex-direction:row; }
 .ext-door {
   position:relative; flex:1; min-height:92px; border-radius:8px; cursor:pointer;
   background:linear-gradient(160deg,#FFFFFF,#F0EEE8);
@@ -1560,3 +1551,12 @@ select.input { appearance:none; background-image:url("data:image/svg+xml;utf8,<s
 .fridge-empty > svg { width:30px; height:30px; stroke:#9A8D7C; fill:none; stroke-width:1.6; }
 .fe-title { font-size:14px; font-weight:800; color:var(--ink); margin-top:4px; }
 .fe-sub { font-size:11px; color:var(--muted); line-height:1.5; margin-bottom:10px; }
+
+/* 第十一轮：样式标签改为纯文字；门格名可编辑 */
+span.fridge-style-tag {
+  display:inline-block; padding:0; border:0; background:transparent;
+  color:#5A7789; font-family:inherit; font-size:10.5px; font-weight:700;
+  cursor:default; box-shadow:none;
+}
+span.fridge-style-tag:active { background:transparent; }
+.door-shelf-name { flex:1.25; min-width:0; }

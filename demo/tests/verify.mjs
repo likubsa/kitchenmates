@@ -51,6 +51,14 @@ async function closeOverlay(page) {
   await page.waitForTimeout(250);
 }
 
+/** 样式标签已改为纯文字，建模统一走顶部「建模」胶囊 → 手动创建 */
+async function openModelEditor(page) {
+  await page.locator('.nav-actions [data-act="model"]').first().evaluate(el => el.click());
+  await page.waitForTimeout(120);
+  await page.locator('#overlay [data-act="openManual"]').first().evaluate(el => el.click());
+  await page.waitForTimeout(180);
+}
+
 const browser = await chromium.launch({ channel: 'chrome', headless: !HEADFUL });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
@@ -111,6 +119,23 @@ try {
     (await page.locator('.fridge-summary').innerText()).includes('件食材'));
   check('冰箱页不再有底部建模按钮',
     (await page.locator('.fridge-actions').count()) === 0);
+  check('样式标签是纯文字，不再是可点按钮',
+    await page.locator('.fridge-style-tag').first().evaluate(el =>
+      el.tagName === 'SPAN' && !el.dataset.act));
+  const dirs = await page.evaluate(() => {
+    const probe = (style) => {
+      const box = document.createElement('div');
+      box.className = `ext-fridge style-${style}`;
+      const body = document.createElement('div');
+      body.className = 'ext-body';
+      box.appendChild(body); document.body.appendChild(box);
+      const d = getComputedStyle(body).flexDirection; box.remove(); return d;
+    };
+    return { four: probe('four'), french: probe('french'), side: probe('side-by-side') };
+  });
+  check('十字四门/法式多门纵向排列，只有对开门横向',
+    dirs.four === 'column' && dirs.french === 'column' && dirs.side === 'row',
+    JSON.stringify(dirs));
   await page.locator('.ext-bin').first().click();
   await page.waitForTimeout(200);
   check('点某个门格进入二级页',
@@ -374,13 +399,16 @@ try {
   const doorShelfCountAfter = await page.locator('#overlay [data-act="delDoorShelf"]').count();
   check('可以新增门格', doorShelfCountAfter === doorShelfCountBefore + 1,
     `${doorShelfCountBefore} → ${doorShelfCountAfter}`);
+  const shelfNames = await page.locator('#overlay .door-shelf-name').evaluateAll(els => els.map(e => e.value));
+  check('新增门格沿用「上/中/下」命名，且名称可编辑',
+    shelfNames.includes('上门格') && shelfNames.includes('中门格') && shelfNames.includes('下门格'),
+    shelfNames.join('/'));
   check('可以新增门',
     (await page.locator('#overlay [data-act="addDoor"]').count()) > 0);
   await closeOverlay(page);
 
   // 冰箱页底部的「手动建模」应直达编辑器，而不是再弹一次「选择方式」
-  await page.click('.fridge-style-tag');
-  await page.waitForTimeout(300);
+  await openModelEditor(page);
   check('冰箱页「手动建模」直达建模编辑器',
     (await page.locator('#overlay').innerText()).includes('分区与分层'));
   await closeOverlay(page);
@@ -414,13 +442,17 @@ try {
     (await page.locator('.shelf-tier .tier-no').count()) >= 4);
 
   // 第 6 项：建模面板含样式选择器 + 门左右/门轴设置
-  await page.click('.fridge-style-tag');
-  await page.waitForTimeout(300);
+  await openModelEditor(page);
   check('样式选择器含七种门型 + 自定义',
     (await page.locator('#overlay [data-act="setFridgeStyle"]').count()) === 8 &&
     (await page.locator('#overlay [data-act="setFridgeStyle"][data-v="custom"]').count()) === 1);
+  check('八种样式都有线条图标（三门/多门不再是空白框）',
+    (await page.locator('#overlay .style-picker svg.so-ico').count()) === 8 &&
+    (await page.locator('#overlay .style-picker svg.so-ico path').count()) >= 8);
   check('有「上1门下1门」标签，不再写「上下双门」',
     (await page.locator('#overlay').innerText()).includes('上1门下1门'));
+  check('门格名称可直接编辑（不再只有备注框）',
+    (await page.locator('#overlay .door-shelf-name').count()) >= 2);
   check('选择样式后显示全打开结构示意图',
     (await page.locator('#overlay .style-diagram .sd-comp').count()) >= 2 &&
     (await page.locator('#overlay .sd-row').count()) >= 4);
@@ -465,8 +497,7 @@ try {
     JSON.parse(localStorage.getItem('kitchenmate_demo_v1')).items.length === 0));
 
   // 切回对开门：库存已空，保存后直接生效
-  await page.click('.fridge-style-tag');
-  await page.waitForTimeout(200);
+  await openModelEditor(page);
   await page.locator('#overlay [data-act="setFridgeStyle"][data-v="side-by-side"]').click();
   await page.waitForTimeout(150);
   check('对开门选中态生效',
@@ -484,8 +515,7 @@ try {
   await page.waitForTimeout(150);
 
   // 第 2 项：连续增删门，门数正确（不虚增）
-  await page.click('.fridge-style-tag');
-  await page.waitForTimeout(250);
+  await openModelEditor(page);
   const doorsBefore = await page.locator('#overlay [data-act="delDoor"]').count();
   await page.locator('#overlay [data-act="addDoor"]').first().click();
   await page.waitForTimeout(250);
@@ -583,8 +613,7 @@ try {
 
   // 第 5 项：没有储物格的门不展示
   // 打开建模，删除某门的所有门格后保存，展示区不应再有该门单元
-  await page.evaluate(() => document.querySelector('.fridge-style-tag').click());
-  await page.waitForTimeout(250);
+  await openModelEditor(page);
   // 确保至少有一个门（若前面测试已删空，则新增一个带门格的门）
   if ((await page.locator('#overlay [data-act="delDoor"]').count()) === 0) {
     await page.evaluate(() => document.querySelector('#overlay [data-act="addDoor"]').click());
@@ -604,8 +633,7 @@ try {
 
   // 第 4 项：分区可上下移动
   await closeOverlay(page);
-  await page.evaluate(() => document.querySelector('.fridge-style-tag').click());
-  await page.waitForTimeout(250);
+  await openModelEditor(page);
   const typeBefore = await page.locator('#overlay [data-act="renameComp"][data-field="type"]').evaluateAll(
     els => els.map(e => e.value));
   if (typeBefore.length >= 2) {
@@ -662,8 +690,7 @@ try {
   section('第十轮第 5 项：删光分区后可重新添加冰箱');
   await page.click('.tab[data-id="fridge"]');
   await page.waitForTimeout(200);
-  await page.click('.fridge-style-tag');
-  await page.waitForTimeout(250);
+  await openModelEditor(page);
   for (let i = 0; i < 10 && await page.locator('#overlay [data-act="delComp"]').count(); i++) {
     await page.evaluate(() => document.querySelector('#overlay [data-act="delComp"]').click());
     await page.waitForTimeout(120);
