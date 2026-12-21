@@ -314,3 +314,65 @@ struct FlowLayout: Layout {
         return rows
     }
 }
+
+/// 冰箱门型线条图标：与 Demo 的 8 种 SVG 一一对应。
+/// 不用 SF Symbols 的 .fill 版本（会渲染成实心块看不出门型），全部自绘。
+struct FridgeStyleIcon: View {
+    let style: FridgeStyle
+
+    var body: some View {
+        ZStack {
+            // 外框：自定义为虚线
+            RoundedRectangle(cornerRadius: 3)
+                .stroke(style == .custom ? Color.secondary.opacity(0.6) : Color.accentColor,
+                        style: StrokeStyle(lineWidth: 1.8, dash: style == .custom ? [3, 2] : []))
+                .frame(width: 24, height: 30)
+            // 内部门缝/把手
+            lines(for: style)
+                .stroke(Color.accentColor, lineWidth: 1.8)
+                .frame(width: 24, height: 30)
+        }
+    }
+
+    private func lines(for style: FridgeStyle) -> Path {
+        var p = Path()
+        switch style {
+        case .single:
+            // 单门：左侧门轴 + 右侧把手
+            p.move(to: CGPoint(x: 7, y: 1)); p.addLine(to: CGPoint(x: 7, y: 29))
+            p.move(to: CGPoint(x: 17, y: 13)); p.addLine(to: CGPoint(x: 21, y: 13))
+        case .double:
+            // 上1门下1门：中间横线
+            p.move(to: CGPoint(x: 1, y: 15)); p.addLine(to: CGPoint(x: 23, y: 15))
+        case .three:
+            // 三门：两条横线
+            p.move(to: CGPoint(x: 1, y: 10)); p.addLine(to: CGPoint(x: 23, y: 10))
+            p.move(to: CGPoint(x: 1, y: 20)); p.addLine(to: CGPoint(x: 23, y: 20))
+        case .sideBySide:
+            // 对开门：中间竖线 + 两个把手
+            p.move(to: CGPoint(x: 12, y: 1)); p.addLine(to: CGPoint(x: 12, y: 29))
+            p.move(to: CGPoint(x: 8, y: 14)); p.addLine(to: CGPoint(x: 9, y: 14))
+            p.move(to: CGPoint(x: 15, y: 14)); p.addLine(to: CGPoint(x: 16, y: 14))
+        case .four:
+            // 十字四门：十字
+            p.move(to: CGPoint(x: 12, y: 1)); p.addLine(to: CGPoint(x: 12, y: 29))
+            p.move(to: CGPoint(x: 1, y: 15)); p.addLine(to: CGPoint(x: 23, y: 15))
+        case .french:
+            // 法式：上半对开 + 下方一个大抽屉
+            p.move(to: CGPoint(x: 12, y: 1)); p.addLine(to: CGPoint(x: 12, y: 17))
+            p.move(to: CGPoint(x: 1, y: 17)); p.addLine(to: CGPoint(x: 23, y: 17))
+            p.move(to: CGPoint(x: 1, y: 20)); p.addLine(to: CGPoint(x: 23, y: 20))
+        case .japanese:
+            // 日式多门：多条横线（多室分层）
+            for y in [8, 15, 22] {
+                p.move(to: CGPoint(x: 1, y: CGFloat(y)))
+                p.addLine(to: CGPoint(x: 23, y: CGFloat(y)))
+            }
+        case .custom:
+            // 自定义：加号
+            p.move(to: CGPoint(x: 12, y: 7)); p.addLine(to: CGPoint(x: 12, y: 23))
+            p.move(to: CGPoint(x: 4, y: 15)); p.addLine(to: CGPoint(x: 20, y: 15))
+        }
+        return p
+    }
+}

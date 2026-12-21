@@ -470,9 +470,8 @@ struct ManualModelEditor: View {
                     store.stage(style: style)
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: styleSymbol(style))
-                            .font(.system(size: 20))
-                            .frame(height: 26)
+                        FridgeStyleIcon(style: style)
+                            .frame(height: 28)
                         Text(style.displayName)
                             .font(.system(size: 10.5, weight: .semibold))
                     }
@@ -490,19 +489,6 @@ struct ManualModelEditor: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(activeStyle == style ? Theme.accent : Theme.ink)
             }
-        }
-    }
-
-    private func styleSymbol(_ style: FridgeStyle) -> String {
-        switch style {
-        case .single: return "door.left.hand.closed"
-        case .double: return "rectangle.split.3x1"
-        case .three: return "rectangle.split.3x3"
-        case .sideBySide: return "rectangle.split.2x1"
-        case .four: return "square.grid.2x2"
-        case .french: return "rectangle.split.2x1.fill"
-        case .japanese: return "rectangle.split.3x1.fill"
-        case .custom: return "square.dashed"
         }
     }
 

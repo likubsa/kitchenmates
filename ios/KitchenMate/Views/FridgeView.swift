@@ -752,29 +752,8 @@ struct FridgeExteriorView: View {
                 .buttonStyle(.plain)
             }
 
-            // 立体冰箱外壳：样式标签 + 汇总，内含各间室
+            // 立体冰箱外壳：只显示间室卡片，不再重复样式/间室/件数标注
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 8) {
-                    Button {
-                        store.showingModelSheet = true
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text(store.fridgeStyle.displayName)
-                                .font(.system(size: 11, weight: .bold))
-                            Image(systemName: "chevron.right").font(.system(size: 9))
-                        }
-                        .padding(.horizontal, 9).padding(.vertical, 5)
-                        .background(Capsule().fill(Color.white.opacity(0.85)))
-                        .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Theme.ink2)
-
-                    Text("\(comps.count) 间室 · \(store.foodItems.count) 件食材\(expiringCount > 0 ? " · \(expiringCount) 临期" : "")")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Theme.ink2)
-                }
-
                 // 对开门横向排布，其余纵向
                 if store.fridgeStyle.isSideBySide {
                     HStack(spacing: 8) {
