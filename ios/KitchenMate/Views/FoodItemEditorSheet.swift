@@ -14,6 +14,7 @@ struct FoodItemEditorSheet: View {
     @State private var unit: String = "份"
     @State private var remainingDays: Int = 7
     @State private var selectedShelfID: UUID?
+    @State private var showingDeleteConfirm = false
 
     var body: some View {
         NavigationStack {
@@ -88,8 +89,7 @@ struct FoodItemEditorSheet: View {
 
                 Section {
                     Button(role: .destructive) {
-                        store.delete(item: item)
-                        dismiss()
+                        showingDeleteConfirm = true
                     } label: {
                         Label("删除该食材", systemImage: "trash")
                     }
@@ -97,6 +97,16 @@ struct FoodItemEditorSheet: View {
             }
             .navigationTitle(item.name)
             .navigationBarTitleDisplayMode(.inline)
+            .alert("删除「\(item.name)」？", isPresented: $showingDeleteConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("删除", role: .destructive) {
+                    store.delete(item: item)
+                    dismiss()
+                    store.flash("已删除「\(item.name)」")
+                }
+            } message: {
+                Text("删除后不可恢复，该食材将不再参与推荐。")
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("取消") { dismiss() }

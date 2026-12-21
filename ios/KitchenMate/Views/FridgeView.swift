@@ -144,7 +144,7 @@ struct FridgeView: View {
                     store.editingTemperatureFor = comp
                 } label: {
                     HStack(spacing: 4) {
-                        Text(comp.name).font(.system(size: 14, weight: .bold))
+                        Text(comp.name).font(.system(size: 17, weight: .bold))
                         Image(systemName: "pencil").font(.system(size: 10))
                     }
                 }
@@ -727,9 +727,9 @@ struct FridgeExteriorView: View {
                         get: { store.fridgeName },
                         set: { store.fridgeName = $0 }
                     ))
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 16, weight: .bold))
                     .textFieldStyle(.plain)
-                    .frame(maxWidth: 120)
+                    .frame(maxWidth: 140)
                 }
                 Spacer()
                 Button {
@@ -790,7 +790,7 @@ struct FridgeExteriorView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        Text(comp.name).font(.system(size: 14, weight: .bold))
+                        Text(comp.name).font(.system(size: 17, weight: .bold))
                         if comp.type.isFrozen {
                             Image(systemName: "snowflake").font(.system(size: 11)).foregroundStyle(.blue)
                         }
@@ -827,7 +827,7 @@ struct FridgeExteriorView: View {
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "door.left.hand.open").font(.system(size: 10))
-                                Text(door.name).font(.system(size: 10, weight: .semibold))
+                                Text(door.name).font(.system(size: 12, weight: .semibold))
                                 Spacer(minLength: 0)
                                 Text(n > 0 ? "\(n) 件" : "空")
                                     .font(.system(size: 9, weight: .bold))
@@ -883,8 +883,13 @@ struct FoldableShelfView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Image(systemName: "chevron.up").font(.system(size: 9))
-                Text(shelf.name).font(.system(size: 11, weight: .semibold))
+                // 层号徽标：对应从上到下的真实层板
+                Text("\(shelf.sortOrder + 1)")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 16, height: 16)
+                    .background(Capsule().fill(Color(hex: "7E96A6")))
+                Text(shelf.name).font(.system(size: 13, weight: .semibold))
                 if !shelf.note.isEmpty {
                     Text("· \(shelf.note)").font(.system(size: 10)).foregroundStyle(Theme.muted)
                 }
@@ -945,29 +950,31 @@ struct DoorDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Button {
-                    store.doorPage = nil
-                } label: {
-                    HStack(spacing: 2) {
-                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
-                        Text("返回").font(.system(size: 12, weight: .semibold))
+            // 返回按钮与标题同一行：醒目胶囊，不再单独占一行
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Image(systemName: "door.left.hand.open").font(.system(size: 18))
+                    Text("\(comp.name) · \(door.name)")
+                        .font(.system(size: 18, weight: .bold))
+                    Spacer(minLength: 0)
+                    Button {
+                        store.doorPage = nil
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "chevron.left").font(.system(size: 12, weight: .bold))
+                            Text("返回").font(.system(size: 12, weight: .bold))
+                        }
+                        .padding(.horizontal, 11).padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.accent.opacity(0.12)))
+                        .foregroundStyle(Theme.accent)
+                        .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1))
                     }
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.ink2)
-                Spacer()
-                Text("门格二级页").font(.system(size: 10)).foregroundStyle(Theme.muted)
-            }
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Image(systemName: "door.left.hand.open").font(.system(size: 15))
-                    Text("\(comp.name) · \(door.name)").font(.system(size: 15, weight: .bold))
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("返回\(comp.name)")
                 }
                 let total = door.shelves.reduce(0) { $0 + store.items(in: $1).count }
                 Text("\(door.side.displayName) · \(door.hinge.displayName) · \(door.shelves.count) 个储物格 · \(total) 件食材")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
 
             ForEach(door.shelves.sorted { $0.sortOrder < $1.sortOrder }) { bin in
@@ -975,7 +982,7 @@ struct DoorDetailView: View {
                     HStack(spacing: 5) {
                         Text("\(bin.sortOrder + 1)").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 15, height: 15).background(Capsule().fill(Color(hex: "8FA9B8")))
-                        Text(bin.name).font(.system(size: 11, weight: .semibold))
+                        Text(bin.name).font(.system(size: 13, weight: .semibold))
                         if !bin.note.isEmpty {
                             Text("· \(bin.note)").font(.system(size: 10)).foregroundStyle(Theme.muted)
                         }

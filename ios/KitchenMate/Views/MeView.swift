@@ -134,9 +134,6 @@ struct MeView: View {
         VStack(spacing: 0) {
             SettingRow(icon: "sparkles", title: "智能推荐", value: "本地规则引擎") {}
             Divider().padding(.leading, 46)
-            SettingRow(icon: "refrigerator", title: "冰箱空间管理",
-                       value: "\(store.compartments.count) 个空间") {}
-            Divider().padding(.leading, 46)
             SettingRow(icon: "book", title: "我的自定义菜谱",
                        value: "\(store.recipes.filter { $0.isCustom }.count) 道") {}
         }
