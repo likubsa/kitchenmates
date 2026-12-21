@@ -38,7 +38,6 @@ struct FridgeView: View {
                         : "点冰箱上任意一扇门的门格，可单独查看那一格；点间室名称查看柜内分层。"
                 )
 
-                if store.doorPage == nil { expiringSection }
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
@@ -49,12 +48,20 @@ struct FridgeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    store.showingConsume = true
-                } label: {
-                    Image(systemName: "fork.knife")
+                HStack(spacing: 12) {
+                    Button {
+                        store.showingConsume = true
+                    } label: {
+                        Image(systemName: "fork.knife")
+                    }
+                    .accessibilityLabel("快速消耗")
+                    Button {
+                        store.showingManualEditor = true
+                    } label: {
+                        Image(systemName: "square.3.layers.3d")
+                    }
+                    .accessibilityLabel("建模")
                 }
-                .accessibilityLabel("快速消耗")
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button {
@@ -208,39 +215,6 @@ struct FridgeView: View {
         .card()
     }
 
-    private var expiringSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("临期提醒")
-                    .font(.system(size: 16, weight: .bold))
-                Spacer()
-                if !store.expiringItems.isEmpty {
-                    NavigationLink {
-                        DiscoverView()
-                    } label: {
-                        Text("去做菜 →")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
-            }
-
-            if store.expiringItems.isEmpty {
-                Text("暂无临期食材 👍")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .card()
-            } else {
-                VStack(spacing: 8) {
-                    ForEach(store.expiringItems) { item in
-                        FoodItemRow(item: item)
-                    }
-                }
-            }
-        }
-    }
 }
 
 // MARK: - 分区视图
@@ -735,6 +709,7 @@ extension Notification.Name {
 /// 点间室名打开单层；点门格进入二级页。样式标签可点进建模。
 struct FridgeExteriorView: View {
     @Environment(KitchenStore.self) private var store
+    @State private var showingExpiring = false
 
     private var comps: [FridgeCompartment] {
         store.compartments.sorted { $0.sortOrder < $1.sortOrder }
@@ -744,36 +719,85 @@ struct FridgeExteriorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // 页头汇总：样式标签（纯文字）+ 间室/食材/临期
+            // 冰箱名 + 临期胶囊（Demo 第八轮：临期从列表改成标题行按钮）
             HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: "refrigerator").font(.system(size: 13))
+                    TextField("冰箱名称", text: Binding(
+                        get: { store.fridgeName },
+                        set: { store.fridgeName = $0 }
+                    ))
+                    .font(.system(size: 13, weight: .bold))
+                    .textFieldStyle(.plain)
+                    .frame(maxWidth: 120)
+                }
+                Spacer()
                 Button {
-                    store.showingModelSheet = true
+                    showingExpiring = true
                 } label: {
                     HStack(spacing: 3) {
-                        Text(store.fridgeStyle.displayName)
-                            .font(.system(size: 11, weight: .bold))
-                        Image(systemName: "chevron.right").font(.system(size: 9))
+                        Image(systemName: "clock")
+                        Text("临期")
+                        if expiringCount > 0 {
+                            Text("\(expiringCount)")
+                                .fontWeight(.bold)
+                        }
                     }
+                    .font(.system(size: 10.5, weight: .semibold))
                     .padding(.horizontal, 9).padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(0.85)))
-                    .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
+                    .background(Capsule().fill(expiringCount > 0 ? Color(hex: "FDF0E3") : Color.white.opacity(0.8)))
+                    .foregroundStyle(expiringCount > 0 ? Color(hex: "B4512C") : Theme.muted)
+                    .overlay(Capsule().strokeBorder(expiringCount > 0 ? Color(hex: "E8C9A8") : Theme.line, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Theme.ink2)
-
-                Text("\(comps.count) 间室 · \(store.foodItems.count) 件食材\(expiringCount > 0 ? " · \(expiringCount) 临期" : "")")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(Theme.ink2)
             }
 
-            // 对开门横向排布，其余纵向
-            if store.fridgeStyle.isSideBySide {
+            // 立体冰箱外壳：样式标签 + 汇总，内含各间室
+            VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 8) {
+                    Button {
+                        store.showingModelSheet = true
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(store.fridgeStyle.displayName)
+                                .font(.system(size: 11, weight: .bold))
+                            Image(systemName: "chevron.right").font(.system(size: 9))
+                        }
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(Color.white.opacity(0.85)))
+                        .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.ink2)
+
+                    Text("\(comps.count) 间室 · \(store.foodItems.count) 件食材\(expiringCount > 0 ? " · \(expiringCount) 临期" : "")")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(Theme.ink2)
+                }
+
+                // 对开门横向排布，其余纵向
+                if store.fridgeStyle.isSideBySide {
+                    HStack(spacing: 8) {
+                        ForEach(comps) { comp in exteriorCard(comp) }
+                    }
+                } else {
                     ForEach(comps) { comp in exteriorCard(comp) }
                 }
-            } else {
-                ForEach(comps) { comp in exteriorCard(comp) }
             }
+            .padding(11)
+            .background(
+                LinearGradient(colors: [Color(hex: "EAF1F6"), Color(hex: "CFDCE6")],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color(hex: "C6D4DE"), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: Color.black.opacity(0.06), radius: 8, y: 4)
+        }
+        .sheet(isPresented: $showingExpiring) {
+            ExpiringSheet()
         }
     }
 
@@ -983,6 +1007,53 @@ struct DoorDetailView: View {
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: 9).fill(Color(hex: "F8FBFD")))
                 .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: "CBDCE6"), lineWidth: 1))
+            }
+        }
+    }
+}
+
+// MARK: - 临期详情弹窗（Demo 第八轮：临期按钮化）
+
+struct ExpiringSheet: View {
+    @Environment(KitchenStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    private var items: [FoodItem] {
+        store.expiringItems.sorted { $0.remainingDays < $1.remainingDays }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if items.isEmpty {
+                    ContentUnavailableView("暂无临期食材 👍",
+                                           systemImage: "checkmark.circle",
+                                           description: Text("所有食材都在保鲜期内"))
+                } else {
+                    Section {
+                        ForEach(items) { item in
+                            FoodItemRow(item: item)
+                        }
+                    } header: {
+                        Text("共 \(items.count) 件 · 建议优先消耗或清理")
+                    }
+                }
+            }
+            .navigationTitle("临期 / 过期食物")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    Button {
+                        dismiss()
+                        store.selectedTab = .discover
+                    } label: {
+                        Label("用这些菜去做菜", systemImage: "sparkles")
+                    }
+                    .disabled(items.isEmpty)
+                }
             }
         }
     }

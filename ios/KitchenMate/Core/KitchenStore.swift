@@ -687,6 +687,13 @@ final class KitchenStore {
         compartments.first?.style ?? .double
     }
 
+    /// 冰箱名称。纯本地偏好，不进 SwiftData schema（避免模型变动导致迁移）。
+    private static let fridgeNameKey = "kitchenmate.fridge.name"
+    var fridgeName: String {
+        get { UserDefaults.standard.string(forKey: Self.fridgeNameKey) ?? "主冰箱" }
+        set { UserDefaults.standard.set(newValue, forKey: Self.fridgeNameKey) }
+    }
+
     /// 点选样式只暂存，不重建分区、不清空食材。
     func stage(style: FridgeStyle) {
         pendingStyle = style
