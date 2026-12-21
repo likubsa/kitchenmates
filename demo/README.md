@@ -80,7 +80,7 @@ demo/
 ├── manifest.webmanifest  PWA 安装元数据（standalone / 图标 / 主题色）
 ├── sw.js           Service Worker：预缓存 App shell + recipes_data.js，离线可用
 ├── icons/          192 / 512 / apple-touch 图标（由 make_icons.py 生成，无 PIL 依赖）
-├── tests/verify.mjs     真实浏览器回归验证（130 项断言，覆盖纯本地状态与全部功能）
+├── tests/verify.mjs     真实浏览器回归验证（134 项断言，覆盖纯本地状态与全部功能）
 ├── tests/pwa_verify.mjs PWA 安装与离线回归（18 项断言）
 └── shots/          主流程截图（覆盖全部主流程）
 ```
@@ -94,15 +94,15 @@ Demo 的功能有**真实浏览器回归脚本**，不是靠人肉点一遍：
 ```bash
 cd <仓库根目录>
 npm install                         # 只装 playwright-core 驱动库，不下载浏览器
-python tools/verify_all.py          # 一条命令：功能回归 130 项 + PWA 18 项 + 静态检查
+python tools/verify_all.py          # 一条命令：功能回归 134 项 + PWA 18 项 + 静态检查
 
 # 或单独跑
 python -m http.server 8123          # 起静态服务
-node demo/tests/verify.mjs          # 功能回归（130 项）
+node demo/tests/verify.mjs          # 功能回归（134 项）
 node demo/tests/pwa_verify.mjs      # PWA 安装与离线（18 项）
 ```
 
-覆盖范围（130 项断言）：
+覆盖范围（134 项断言）：
 
 | 分组 | 断言内容 |
 |---|---|

@@ -337,6 +337,24 @@ try {
   // ------------------------------------------------------------------
   section('第十二轮：发现页菜谱搜索');
   check('发现页有菜谱搜索框', (await page.locator('#recipeSearch').count()) === 1);
+  /* 曾经 RECIPE_TABS 用 key 字段却按 t.k 渲染，分类 id 全变 undefined，点一下就空列表 */
+  const tabIds = await page.locator('.fchip').evaluateAll(els => els.map(e => e.dataset.id));
+  check('分类按钮 id 正确（非 undefined）',
+    tabIds.length === 6 && tabIds.every(id => id && id !== 'undefined'), tabIds.join(','));
+  check('默认「全部」为选中态',
+    (await page.locator('.fchip.on').innerText()).includes('全部'));
+  await page.locator('.fchip[data-id="dish"]').click();
+  await page.waitForTimeout(150);
+  check('点「菜品」后列表与选中态正确',
+    (await page.locator('.rcard').count()) > 0 &&
+    (await page.locator('.fchip.on').innerText()).includes('菜品'),
+    `卡片=${await page.locator('.rcard').count()}`);
+  await page.locator('.fchip[data-id="soup"]').click();
+  await page.waitForTimeout(150);
+  check('点「汤品」后列表正确（24 道）',
+    (await page.locator('.rcard').count()) === 24);
+  await page.locator('.fchip[data-id="all"]').click();
+  await page.waitForTimeout(150);
   const beforeSearch = await page.locator('.rcard').count();
   await page.fill('#recipeSearch', '鸡蛋 番茄');
   await page.waitForTimeout(200);

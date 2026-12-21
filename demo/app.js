@@ -1257,7 +1257,7 @@ function renderDiscover() {
     ${banner}
     ${searchBox}
     <div class="filter-bar">
-      ${RECIPE_TABS.map(t => `<button class="fchip ${state.recTab===t.k?'on':''}" data-act="recTab" data-id="${t.k}">${t.label}<span class="n">${counts[t.key]}</span></button>`).join('')}
+      ${RECIPE_TABS.map(t => `<button class="fchip ${state.recTab===t.key?'on':''}" data-act="recTab" data-id="${t.key}">${t.label}<span class="n">${counts[t.key]}</span></button>`).join('')}
     </div>
     <div id="recipeResults">${recipeResultsHTML(list)}</div>`;
 }
