@@ -263,3 +263,54 @@ struct SegmentBar<Item: Hashable & Identifiable>: View {
         )
     }
 }
+
+/// 简单流式布局：子视图按宽度自动换行（类似 CSS flex-wrap）。
+/// 用于层板内食材胶囊、门格内物品等需要挤在一行的场景。
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 5
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrangeRows(proposal: proposal, subviews: subviews)
+        let width = proposal.width ?? .infinity
+        let height = rows.reduce(0) { $0 + ($1.map(\.size.height).max() ?? 0) }
+            + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrangeRows(proposal: proposal, subviews: subviews)
+        var y = bounds.minY
+        for row in rows {
+            var x = bounds.minX
+            for item in row {
+                item.view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
+            }
+            y += (row.map(\.size.height).max() ?? 0) + spacing
+        }
+    }
+
+    private struct RowItem {
+        let view: LayoutSubviews.Element
+        let size: CGSize
+    }
+
+    private func arrangeRows(proposal: ProposedViewSize, subviews: Subviews) -> [[RowItem]] {
+        let maxWidth = proposal.width ?? .infinity
+        var rows: [[RowItem]] = []
+        var current: [RowItem] = []
+        var currentWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(ProposedViewSize(width: nil, height: nil))
+            if currentWidth + size.width > maxWidth, !current.isEmpty {
+                rows.append(current)
+                current = []
+                currentWidth = 0
+            }
+            current.append(RowItem(view: subview, size: size))
+            currentWidth += size.width + spacing
+        }
+        if !current.isEmpty { rows.append(current) }
+        return rows
+    }
+}

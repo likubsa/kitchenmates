@@ -217,6 +217,8 @@ final class FridgeCompartment {
     var type: CompartmentType = CompartmentType.fridge
     var temperatureRange: String = "2~6°C"
     var sortOrder: Int = 0
+    /// 冰箱门型（外观排布依据）。默认值保证旧存档平滑迁移。
+    var style: FridgeStyle = .double
 
     @Relationship(deleteRule: .cascade, inverse: \Shelf.compartment)
     var shelves: [Shelf] = []
@@ -230,12 +232,14 @@ final class FridgeCompartment {
          name: String,
          type: CompartmentType,
          temperatureRange: String,
-         sortOrder: Int = 0) {
+         sortOrder: Int = 0,
+         style: FridgeStyle = .double) {
         self.uuid = uuid
         self.name = name
         self.type = type
         self.temperatureRange = temperatureRange
         self.sortOrder = sortOrder
+        self.style = style
     }
 
     /// 全部储物位：柜内层 + 门格
@@ -253,16 +257,26 @@ final class FridgeDoor {
     var uuid: UUID = UUID()
     var name: String = ""
     var sortOrder: Int = 0
+    /// 门在人的左/右侧（外观上横向排布用）
+    var side: DoorSide = .single
+    /// 门轴方向
+    var hinge: HingeDirection = .left
 
     var compartment: FridgeCompartment?
 
     @Relationship(deleteRule: .cascade, inverse: \Shelf.door)
     var shelves: [Shelf] = []
 
-    init(uuid: UUID = UUID(), name: String, sortOrder: Int = 0) {
+    init(uuid: UUID = UUID(),
+         name: String,
+         sortOrder: Int = 0,
+         side: DoorSide = .single,
+         hinge: HingeDirection = .left) {
         self.uuid = uuid
         self.name = name
         self.sortOrder = sortOrder
+        self.side = side
+        self.hinge = hinge
     }
 }
 
@@ -285,15 +299,80 @@ struct StorageSlot: Identifiable, Hashable {
     }
 }
 
+/// 间室类型：按 GB/T 8059 区分变温/软冻/零度保鲜/果蔬室，不与冷藏冷冻混为一谈。
+/// 新增 case 只追加在末尾，保证 Codable 存档兼容旧数据（rawValue 稳定）。
 enum CompartmentType: String, Codable, CaseIterable {
-    case fridge, freezer
+    case fridge, freezer, variable, softFreeze, chiller0C, crisper
 
     var displayName: String {
         switch self {
-        case .fridge: return "冷藏"
-        case .freezer: return "冷冻"
+        case .fridge: return "冷藏室"
+        case .freezer: return "冷冻室"
+        case .variable: return "变温室"
+        case .softFreeze: return "软冷冻"
+        case .chiller0C: return "零度保鲜"
+        case .crisper: return "果蔬室"
         }
     }
+
+    var defaultTemperature: String {
+        switch self {
+        case .fridge: return "2~6°C"
+        case .freezer: return "-18°C"
+        case .variable: return "-18~8°C"
+        case .softFreeze: return "-7°C"
+        case .chiller0C: return "0°C"
+        case .crisper: return "3~8°C"
+        }
+    }
+
+    var isFrozen: Bool {
+        switch self {
+        case .freezer, .variable: return true
+        default: return false
+        }
+    }
+}
+
+/// 冰箱门型（开门方式）。与 Demo FRIDGE_STYLES 一一对应。
+enum FridgeStyle: String, Codable, CaseIterable, Identifiable {
+    case single, double, three, sideBySide, four, french, japanese, custom
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .single: return "单开门"
+        case .double: return "上1门下1门"
+        case .three: return "三门"
+        case .sideBySide: return "对开门"
+        case .four: return "十字四门"
+        case .french: return "法式多门"
+        case .japanese: return "日式多门"
+        case .custom: return "自定义"
+        }
+    }
+
+    /// 是否左右对开（外观需要横向排布）；其余门型纵向。
+    var isSideBySide: Bool { self == .sideBySide }
+}
+
+/// 门在人的左/右侧，以及门轴方向。
+enum DoorSide: String, Codable, CaseIterable {
+    case left, right, single
+    var displayName: String {
+        switch self {
+        case .left: return "左门"
+        case .right: return "右门"
+        case .single: return "单门"
+        }
+    }
+}
+
+enum HingeDirection: String, Codable, CaseIterable {
+    case left, right
+    var displayName: String { self == .left ? "左开（轴在左）" : "右开（轴在右）" }
+    var icon: String { self == .left ? "↩" : "↪" }
 }
 
 // MARK: - 层
@@ -322,14 +401,21 @@ final class Shelf {
     /// 是否为门储物格
     var isDoorSlot: Bool { door != nil }
 
+    /// 完整位置文案：冷藏室 · 冷藏门 · 上门格
+    var locationText: String {
+        guard let comp = compartment else { return name }
+        if let door { return "\(comp.name) · \(door.name) · \(name)" }
+        return "\(comp.name) · \(name)"
+    }
+
     /// 该层是否可放入指定食材（生熟分区建议）
     func canAccept(_ item: FoodItem) -> Bool {
         guard let compartment else { return true }
         // 冷冻层只收生鲜速冻，冷藏下层收生鲜，上层收熟食
         switch compartment.type {
-        case .freezer:
+        case .freezer, .variable, .softFreeze:
             return true
-        case .fridge:
+        case .fridge, .chiller0C, .crisper:
             return !item.isRawMeat || name.contains("下层") || name.contains("生鲜")
         }
     }

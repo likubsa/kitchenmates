@@ -122,6 +122,9 @@ struct MainTabView: View {
         .sheet(item: $store.editingExpiryFor) { item in
             KitchenExpirySheet(item: item)
         }
+        .sheet(isPresented: $store.showingConsume) {
+            ConsumeSheet()
+        }
         .fullScreenCover(isPresented: $store.showingCameraGuide) {
             CameraGuideView()
         }

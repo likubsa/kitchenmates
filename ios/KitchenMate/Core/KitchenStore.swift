@@ -111,6 +111,18 @@ final class KitchenStore {
     var editingTemperatureFor: FridgeCompartment?
     /// 保质期编辑针对的厨房物品
     var editingExpiryFor: KitchenItem?
+    /// 冰箱外观/单层：当前展开的间室（nil = 关门外观）
+    var openCompartment: FridgeCompartment?
+    /// 单层内被手动收起的层
+    var collapsedShelfIDs: Set<UUID> = []
+    /// 门格二级页（nil = 不在二级页）
+    var doorPage: (comp: FridgeCompartment, door: FridgeDoor)?
+    /// 手动建模中暂存的门型（点选不生效，保存时才应用）
+    var pendingStyle: FridgeStyle?
+    /// 快速消耗输入窗口
+    var showingConsume = false
+    /// 样式切换需要确认清空食材时的回调目标
+    var pendingStyleSwitch: FridgeStyle?
 
     // MARK: 依赖
     let engine = RecommendationEngine()
@@ -592,13 +604,19 @@ final class KitchenStore {
 
     /// 在门上新增一个储物格
     @discardableResult
-    func addDoorShelf(to door: FridgeDoor, name: String) -> Shelf {
-        let shelf = Shelf(name: name, sortOrder: door.shelves.count)
+    func addDoorShelf(to door: FridgeDoor, name: String, insertAt: Int? = nil) -> Shelf {
+        let pos = insertAt ?? door.shelves.count
+        let shelf = Shelf(name: name, sortOrder: pos)
         shelf.door = door
         // 门格同时挂到分区上，便于统一遍历
         shelf.compartment = door.compartment
         modelContext.insert(shelf)
+        // 插到指定位置后重排 sortOrder
+        var ordered = door.shelves.filter { $0.uuid != shelf.uuid }
+        ordered.insert(shelf, at: Swift.min(pos, ordered.count))
+        for (i, sh) in ordered.enumerated() { sh.sortOrder = i }
         save()
+        reload()
         return shelf
     }
 
@@ -626,6 +644,181 @@ final class KitchenStore {
     func rename(door: FridgeDoor, name: String) {
         door.name = name
         save()
+    }
+
+    // MARK: - 冰箱外观 / 单层 / 门格二级页
+
+    /// 从外观打开某一个间室（一次只开一个）
+    func open(compartment: FridgeCompartment) {
+        if openCompartment?.uuid == compartment.uuid {
+            openCompartment = nil
+        } else {
+            openCompartment = compartment
+        }
+        collapsedShelfIDs.removeAll()
+        doorPage = nil
+    }
+
+    /// 关上当前层，回到外观
+    func closeCompartment() {
+        openCompartment = nil
+        collapsedShelfIDs.removeAll()
+        doorPage = nil
+    }
+
+    func toggleCollapse(shelf: Shelf) {
+        if collapsedShelfIDs.contains(shelf.uuid) {
+            collapsedShelfIDs.remove(shelf.uuid)
+        } else {
+            collapsedShelfIDs.insert(shelf.uuid)
+        }
+    }
+
+    /// 从外观直接点某一扇门进入门格二级页
+    func openDoorPage(comp: FridgeCompartment, door: FridgeDoor) {
+        doorPage = (comp, door)
+        openCompartment = nil
+    }
+
+    // MARK: - 门型样式（暂存 → 保存确认 → 应用）
+
+    /// 当前冰箱门型。取第一个分区的样式字段（全冰箱统一）。
+    var fridgeStyle: FridgeStyle {
+        compartments.first?.style ?? .double
+    }
+
+    /// 点选样式只暂存，不重建分区、不清空食材。
+    func stage(style: FridgeStyle) {
+        pendingStyle = style
+    }
+
+    /// 保存建模：若样式变化且有食材，先请求确认；否则直接应用。
+    /// 返回 true 表示需要用户确认清空。
+    @discardableResult
+    func commitPendingStyle() -> Bool {
+        guard let style = pendingStyle, style != fridgeStyle else {
+            pendingStyle = nil
+            return false
+        }
+        let needsConfirm = FridgeStylePlan.plan(for: style) != nil && !foodItems.isEmpty
+        if needsConfirm {
+            pendingStyleSwitch = style
+            return true
+        }
+        apply(style: style)
+        return false
+    }
+
+    /// 真正应用样式：这是唯一会清空食材的路径。
+    func apply(style: FridgeStyle) {
+        guard let plan = FridgeStylePlan.plan(for: style) else {
+            // 自定义：只改样式标签，沿用当前分区
+            compartments.forEach { $0.style = style }
+            pendingStyle = nil
+            pendingStyleSwitch = nil
+            save()
+            reload()
+            return
+        }
+        // 删除旧分区（级联删除门/层/食材）
+        for comp in compartments {
+            modelContext.delete(comp)
+        }
+        // 按模板重建
+        for (ci, cp) in plan.enumerated() {
+            let comp = FridgeCompartment(name: cp.name, type: cp.type,
+                                         temperatureRange: cp.temperature,
+                                         sortOrder: ci, style: style)
+            modelContext.insert(comp)
+            for (si, sp) in cp.shelves.enumerated() {
+                let shelf = Shelf(name: sp.name, note: sp.note, sortOrder: si)
+                shelf.compartment = comp
+                modelContext.insert(shelf)
+            }
+            for (di, dp) in cp.doors.enumerated() {
+                let door = FridgeDoor(name: dp.name, sortOrder: di,
+                                      side: dp.side, hinge: dp.hinge)
+                door.compartment = comp
+                modelContext.insert(door)
+                for (bi, bp) in dp.shelves.enumerated() {
+                    let bin = Shelf(name: bp.name, note: bp.note, sortOrder: bi)
+                    bin.door = door
+                    bin.compartment = comp
+                    modelContext.insert(bin)
+                }
+            }
+        }
+        pendingStyle = nil
+        pendingStyleSwitch = nil
+        openCompartment = nil
+        collapsedShelfIDs.removeAll()
+        doorPage = nil
+        save()
+        reload()
+        flash("已切换：\(style.displayName) · 食材已清空，请重新录入")
+    }
+
+    /// 分区被删光后重新添加一台默认冰箱
+    func addNewFridge() {
+        guard let plan = FridgeStylePlan.plan(for: .double) else { return }
+        for (ci, cp) in plan.enumerated() {
+            let comp = FridgeCompartment(name: cp.name, type: cp.type,
+                                         temperatureRange: cp.temperature,
+                                         sortOrder: ci, style: .double)
+            modelContext.insert(comp)
+            for (si, sp) in cp.shelves.enumerated() {
+                let shelf = Shelf(name: sp.name, note: sp.note, sortOrder: si)
+                shelf.compartment = comp
+                modelContext.insert(shelf)
+            }
+            for (di, dp) in cp.doors.enumerated() {
+                let door = FridgeDoor(name: dp.name, sortOrder: di,
+                                      side: dp.side, hinge: dp.hinge)
+                door.compartment = comp
+                modelContext.insert(door)
+                for (bi, bp) in dp.shelves.enumerated() {
+                    let bin = Shelf(name: bp.name, note: bp.note, sortOrder: bi)
+                    bin.door = door
+                    bin.compartment = comp
+                    modelContext.insert(bin)
+                }
+            }
+        }
+        pendingStyle = nil
+        save()
+        reload()
+        flash("已添加新冰箱（冷藏室 + 冷冻室）")
+    }
+
+    // MARK: - 快速消耗
+
+    /// 按解析结果扣减库存；扣到 0 则移除食材。
+    /// 返回 (变更数, 移除数)。调用方需先确保换算 ok。
+    @discardableResult
+    func consume(seg: ConsumeSegment, in shelf: Shelf) -> (changed: Int, removed: Int) {
+        var changed = 0, removed = 0
+        let target = ConsumeParser.canonicalName(seg.name)
+        for item in shelf.items {
+            // 名称模糊匹配：归一化后相等或互相包含
+            let inName = ConsumeParser.canonicalName(item.name)
+            guard inName == target || inName.contains(target) || target.contains(inName) else { continue }
+            // 库存单位为空时按输入单位直接扣；否则先换算
+            let toUnit = item.unit.isEmpty ? seg.editUnit : item.unit
+            let conv = ConsumeParser.convert(qty: seg.editQty, from: seg.editUnit, to: toUnit)
+            guard conv.ok else { continue }
+            let after = (item.quantity - conv.value * 100) / 100
+            if after <= 0 {
+                modelContext.delete(item)
+                removed += 1
+            } else {
+                item.quantity = after
+                changed += 1
+            }
+            break
+        }
+        save()
+        reload()
+        return (changed, removed)
     }
 
     // MARK: - 轻提示

@@ -49,7 +49,9 @@ let package = Package(
             sources: [
                 "Models/DomainModels.swift",
                 "Core/RecommendationEngine.swift",
-                "Core/InventoryEngine.swift"
+                "Core/InventoryEngine.swift",
+                "Core/FridgeStylePlan.swift",
+                "Core/ConsumeParser.swift"
             ]
         ),
         .testTarget(

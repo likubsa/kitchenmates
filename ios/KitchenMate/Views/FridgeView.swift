@@ -17,22 +17,28 @@ struct FridgeView: View {
                     reminderStrip
                 }
 
-                if store.compartments.isEmpty {
+                // 门格二级页优先；其次单层视图；默认关门外观
+                if let page = store.doorPage {
+                    DoorDetailView(comp: page.comp, door: page.door,
+                                   draggingItem: $draggingItem, dropTarget: $dropTargetShelf)
+                } else if let open = store.openCompartment {
+                    singleLayerView(open)
+                } else if store.compartments.isEmpty {
                     emptyState
                 } else {
-                    ForEach(store.compartments) { compartment in
-                        CompartmentView(compartment: compartment,
-                                        draggingItem: $draggingItem,
-                                        dropTarget: $dropTargetShelf)
-                    }
+                    FridgeExteriorView()
                 }
 
                 HintBanner(
                     icon: "hand.draw",
-                    text: "长按并拖动食材卡片可换层存放，也可以拖进右侧的门储物格；点击卡片可改数量、换层或删除。过期食材标红，临期标橙。"
+                    text: store.doorPage != nil
+                        ? "门格里通常是饮料、酱料、鸡蛋这类高频取放的东西。点食材可改数量、换层或删除。"
+                        : store.openCompartment != nil
+                        ? "点层标题右侧箭头可单独收起某层；拖动食材可换层。门格请从冰箱外观上单独点开。"
+                        : "点冰箱上任意一扇门的门格，可单独查看那一格；点间室名称查看柜内分层。"
                 )
 
-                expiringSection
+                if store.doorPage == nil { expiringSection }
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
@@ -44,10 +50,11 @@ struct FridgeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    store.showingModelSheet = true
+                    store.showingConsume = true
                 } label: {
-                    Image(systemName: "square.3.layers.3d")
+                    Image(systemName: "fork.knife")
                 }
+                .accessibilityLabel("快速消耗")
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button {
@@ -120,6 +127,59 @@ struct FridgeView: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    /// 单层视图：带「返回」关上这层，层板可单独折叠
+    private func singleLayerView(_ comp: FridgeCompartment) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Button {
+                    store.editingTemperatureFor = comp
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(comp.name).font(.system(size: 14, weight: .bold))
+                        Image(systemName: "pencil").font(.system(size: 10))
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.ink)
+
+                Button {
+                    store.closeCompartment()
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold))
+                        Text("返回").font(.system(size: 11, weight: .semibold))
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Capsule().fill(Color.white.opacity(0.9)))
+                    .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.ink2)
+
+                Spacer()
+                Text("\(comp.temperatureRange) · \(comp.allStorageSlots.count)位")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
+            }
+
+            ForEach(comp.shelves.sorted { $0.sortOrder < $1.sortOrder }) { shelf in
+                FoldableShelfView(shelf: shelf,
+                                  collapsed: store.collapsedShelfIDs.contains(shelf.uuid),
+                                  draggingItem: $draggingItem,
+                                  dropTarget: $dropTargetShelf)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(comp.type.isFrozen ? Color(hex: "F2F8FB") : Color(hex: "FAFCFD"))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(comp.type.isFrozen ? Color(hex: "B4CBDA") : Color(hex: "C3D3DE"), lineWidth: 1)
+        )
     }
 
     private static let relFormatter: RelativeDateTimeFormatter = {
@@ -667,4 +727,263 @@ extension Array {
 
 extension Notification.Name {
     static let addItemToShelf = Notification.Name("KitchenMate.addItemToShelf")
+}
+
+// MARK: - 关门外观（第十一轮）
+
+/// 冰箱关门外观：每个间室一张卡，卡上直接放门入口（一扇门一格）。
+/// 点间室名打开单层；点门格进入二级页。样式标签可点进建模。
+struct FridgeExteriorView: View {
+    @Environment(KitchenStore.self) private var store
+
+    private var comps: [FridgeCompartment] {
+        store.compartments.sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    private var expiringCount: Int { store.expiringItems.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // 页头汇总：样式标签（纯文字）+ 间室/食材/临期
+            HStack(spacing: 8) {
+                Button {
+                    store.showingModelSheet = true
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(store.fridgeStyle.displayName)
+                            .font(.system(size: 11, weight: .bold))
+                        Image(systemName: "chevron.right").font(.system(size: 9))
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.white.opacity(0.85)))
+                    .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.ink2)
+
+                Text("\(comps.count) 间室 · \(store.foodItems.count) 件食材\(expiringCount > 0 ? " · \(expiringCount) 临期" : "")")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Theme.ink2)
+            }
+
+            // 对开门横向排布，其余纵向
+            if store.fridgeStyle.isSideBySide {
+                HStack(spacing: 8) {
+                    ForEach(comps) { comp in exteriorCard(comp) }
+                }
+            } else {
+                ForEach(comps) { comp in exteriorCard(comp) }
+            }
+        }
+    }
+
+    private func exteriorCard(_ comp: FridgeCompartment) -> some View {
+        let total = comp.allStorageSlots.reduce(0) { $0 + store.items(in: $1).count }
+        let doors = comp.doors.filter { !$0.shelves.isEmpty }.sorted { $0.sortOrder < $1.sortOrder }
+        return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                store.open(compartment: comp)
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(comp.name).font(.system(size: 13, weight: .bold))
+                        Spacer(minLength: 0)
+                        if comp.type.isFrozen {
+                            Image(systemName: "snowflake").font(.system(size: 11)).foregroundStyle(.blue)
+                        }
+                    }
+                    Text(comp.temperatureRange)
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: "8A7A62"))
+                    Text("\(total) 件 · \(comp.type.displayName)")
+                        .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.ink)
+
+            // 一扇门一格：左右门横向并排
+            if !doors.isEmpty {
+                HStack(spacing: 5) {
+                    ForEach(doors) { door in
+                        let n = door.shelves.reduce(0) { $0 + store.items(in: $1).count }
+                        Button {
+                            store.openDoorPage(comp: comp, door: door)
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "door.left.hand.open").font(.system(size: 10))
+                                Text(door.name).font(.system(size: 10, weight: .semibold))
+                                Spacer(minLength: 0)
+                                Text(n > 0 ? "\(n) 件" : "空")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(Capsule().fill(n > 0 ? Color(hex: "7E96A6") : Color(hex: "E7EAE8")))
+                                    .foregroundStyle(n > 0 ? .white : Color(hex: "8A9490"))
+                            }
+                            .padding(.horizontal, 7).padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7)
+                                    .fill(door.side == .right ? Color(hex: "FDF8F7") : Color(hex: "F8FBFD"))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7)
+                                    .strokeBorder(door.side == .right ? Color(hex: "DFCCC8") : Color(hex: "C8D7E1"), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(door.side == .right ? Color(hex: "8F5A52") : Color(hex: "4A6B80"))
+                    }
+                }
+            }
+        }
+        .padding(11)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(comp.type.isFrozen
+                      ? LinearGradient(colors: [Color(hex: "F2F7FB"), Color(hex: "E2ECF4")], startPoint: .top, endPoint: .bottom)
+                      : LinearGradient(colors: [Color.white, Color(hex: "F0EEE8")], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(comp.type.isFrozen ? Color(hex: "C6D6E4") : Color(hex: "D5CFC3"), lineWidth: 1)
+        )
+    }
+}
+
+/// 单层视图中可单独折叠的层板
+struct FoldableShelfView: View {
+    @Environment(KitchenStore.self) private var store
+    let shelf: Shelf
+    let collapsed: Bool
+    @Binding var draggingItem: FoodItem?
+    @Binding var dropTarget: Shelf?
+
+    private var items: [FoodItem] { store.items(in: shelf) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.up").font(.system(size: 9))
+                Text(shelf.name).font(.system(size: 11, weight: .semibold))
+                if !shelf.note.isEmpty {
+                    Text("· \(shelf.note)").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                Text("\(items.count)件").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                Button {
+                    store.toggleCollapse(shelf: shelf)
+                } label: {
+                    Image(systemName: collapsed ? "chevron.down" : "chevron.up")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 18, height: 18)
+                        .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.ink2)
+                .accessibilityLabel(collapsed ? "展开这一层" : "收起这一层")
+            }
+            .foregroundStyle(Theme.ink2)
+
+            if !collapsed {
+                if items.isEmpty {
+                    Text("拖动食材到此处 / 点击层添加")
+                        .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity).padding(.vertical, 5)
+                        .onTapGesture { store.showingAddItemTo = shelf }
+                } else {
+                    FlowLayout(spacing: 5) {
+                        ForEach(items) { item in
+                            ShelfItemChip(item: item)
+                                .onDrag { draggingItem = item; return NSItemProvider(object: item.uuid.uuidString as NSString) }
+                        }
+                    }
+                }
+            }
+        }
+        .onDrop(of: [.text], delegate: ShelfDropDelegate(
+            shelf: shelf, draggingItem: $draggingItem, dropTarget: $dropTarget, store: store))
+        .padding(7)
+        .background(
+            RoundedRectangle(cornerRadius: 9)
+                .fill(LinearGradient(colors: [.white, Color(hex: "F0F5F8")], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9)
+                .strokeBorder(dropTarget?.uuid == shelf.uuid ? Theme.accent : Color(hex: "D3DEE6"), lineWidth: dropTarget?.uuid == shelf.uuid ? 2 : 1)
+        )
+        .onTapGesture { store.showingAddItemTo = shelf }
+    }
+}
+
+/// 门格二级页：列出该门所有储物格
+struct DoorDetailView: View {
+    @Environment(KitchenStore.self) private var store
+    let comp: FridgeCompartment
+    let door: FridgeDoor
+    @Binding var draggingItem: FoodItem?
+    @Binding var dropTarget: Shelf?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button {
+                    store.doorPage = nil
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                        Text("返回").font(.system(size: 12, weight: .semibold))
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.ink2)
+                Spacer()
+                Text("门格二级页").font(.system(size: 10)).foregroundStyle(Theme.muted)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Image(systemName: "door.left.hand.open").font(.system(size: 15))
+                    Text("\(comp.name) · \(door.name)").font(.system(size: 15, weight: .bold))
+                }
+                let total = door.shelves.reduce(0) { $0 + store.items(in: $1).count }
+                Text("\(door.side.displayName) · \(door.hinge.displayName) · \(door.shelves.count) 个储物格 · \(total) 件食材")
+                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+            }
+
+            ForEach(door.shelves.sorted { $0.sortOrder < $1.sortOrder }) { bin in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 5) {
+                        Text("\(bin.sortOrder + 1)").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 15, height: 15).background(Capsule().fill(Color(hex: "8FA9B8")))
+                        Text(bin.name).font(.system(size: 11, weight: .semibold))
+                        if !bin.note.isEmpty {
+                            Text("· \(bin.note)").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        Text("\(store.items(in: bin).count)件").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                        Button { store.showingAddItemTo = bin } label: {
+                            Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+                                .frame(width: 20, height: 20).background(Capsule().fill(Color(hex: "EDF4F8")))
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Color(hex: "7E96A6"))
+                    }
+                    let items = store.items(in: bin)
+                    if items.isEmpty {
+                        Text("这一格是空的，点右上角 ＋ 添加")
+                            .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                    } else {
+                        FlowLayout(spacing: 5) {
+                            ForEach(items) { item in
+                                ShelfItemChip(item: item)
+                                    .onDrag { draggingItem = item; return NSItemProvider(object: item.uuid.uuidString as NSString) }
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 9).fill(Color(hex: "F8FBFD")))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: "CBDCE6"), lineWidth: 1))
+            }
+        }
+    }
 }

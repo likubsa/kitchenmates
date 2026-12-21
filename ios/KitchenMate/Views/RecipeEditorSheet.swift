@@ -356,13 +356,40 @@ struct ManualModelEditor: View {
     @State private var editingShelf: Shelf?
     @State private var shelfDraftName = ""
 
+    /// 当前选中的样式：暂存优先，否则取已保存样式
+    private var activeStyle: FridgeStyle { store.pendingStyle ?? store.fridgeStyle }
+
     var body: some View {
         NavigationStack {
             List {
+                // 冰箱样式：点选只暂存，保存时才生效
+                Section {
+                    stylePicker
+                    styleDiagram
+                } header: {
+                    Text("冰箱样式（开门方式）")
+                } footer: {
+                    Text(store.pendingStyle != nil && store.pendingStyle != store.fridgeStyle
+                         ? "已选择「\(activeStyle.displayName)」，尚未保存；点右上角保存后才生效，有食材时会先确认。"
+                         : "点样式查看全打开结构示意；仅点选不会改动冰箱结构。")
+                }
+
                 if store.compartments.isEmpty {
                     Section {
-                        HintBanner(icon: "refrigerator",
-                                   text: "还没有任何分区。先用下方按钮添加「冷藏室」与「冷冻室」，再逐层添加隔板与门格。")
+                        VStack(spacing: 10) {
+                            Image(systemName: "refrigerator").font(.system(size: 36)).foregroundStyle(Theme.muted)
+                            Text("冰箱里还没有分区").font(.headline)
+                            Text("把不想要的分区都删掉后会来到这里，可以随时重新添加。")
+                                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                                .multilineTextAlignment(.center)
+                            Button {
+                                store.addNewFridge()
+                            } label: {
+                                Label("添加一个新的冰箱吧", systemImage: "plus.circle.fill")
+                            }
+                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
                     }
                 }
 
@@ -403,12 +430,121 @@ struct ManualModelEditor: View {
             .navigationTitle("建模 / 调整空间")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("取消") {
+                        store.pendingStyle = nil
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button("保存") {
+                        let needsConfirm = store.commitPendingStyle()
+                        if !needsConfirm { dismiss() }
+                    }
+                    .fontWeight(.semibold)
                 }
             }
             .sheet(item: $editingShelf) { shelf in
                 shelfRenameSheet(shelf)
+            }
+            .alert("切换冰箱样式？", isPresented: Binding(
+                get: { store.pendingStyleSwitch != nil },
+                set: { if !$0 { store.pendingStyleSwitch = nil } }
+            )) {
+                Button("返回建模", role: .cancel) { store.pendingStyleSwitch = nil }
+                Button("确认清空并保存", role: .destructive) {
+                    if let style = store.pendingStyleSwitch { store.apply(style: style) }
+                    dismiss()
+                }
+            } message: {
+                Text("将按「\(store.pendingStyleSwitch?.displayName ?? "")」重建分区，当前 \(store.foodItems.count) 件食材会被清空（分区结构不同，无法安全映射）。确认继续吗？")
+            }
+        }
+    }
+
+    /// 样式选择网格：七种门型 + 自定义
+    private var stylePicker: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
+            ForEach(FridgeStyle.allCases) { style in
+                Button {
+                    store.stage(style: style)
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: styleSymbol(style))
+                            .font(.system(size: 20))
+                            .frame(height: 26)
+                        Text(style.displayName)
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9)
+                            .fill(activeStyle == style ? Color(hex: "FDF0E9") : Theme.surface)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9)
+                            .strokeBorder(activeStyle == style ? Theme.accent : Theme.line, lineWidth: activeStyle == style ? 2 : 1)
+                    )
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(activeStyle == style ? Theme.accent : Theme.ink)
+            }
+        }
+    }
+
+    private func styleSymbol(_ style: FridgeStyle) -> String {
+        switch style {
+        case .single: return "door.left.hand.closed"
+        case .double: return "rectangle.split.3x1"
+        case .three: return "rectangle.split.3x3"
+        case .sideBySide: return "rectangle.split.2x1"
+        case .four: return "square.grid.2x2"
+        case .french: return "rectangle.split.2x1.fill"
+        case .japanese: return "rectangle.split.3x1.fill"
+        case .custom: return "square.dashed"
+        }
+    }
+
+    /// 全打开结构示意图：每个间室一行，左柜内层右门格
+    @ViewBuilder
+    private var styleDiagram: some View {
+        let plan = FridgeStylePlan.plan(for: activeStyle) ?? []
+        if plan.isEmpty {
+            Text("自定义：沿用当前分区，可继续增删")
+                .font(.system(size: 10.5)).foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity).padding(.vertical, 8)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(plan, id: \.name) { cp in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(cp.name).font(.system(size: 11, weight: .bold))
+                            Text(cp.temperature).font(.system(size: 9.5)).foregroundStyle(Color(hex: "8A7A62"))
+                            Spacer()
+                            Text(cp.type.displayName).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.cold)
+                        }
+                        HStack(alignment: .top, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("柜内层 · \(cp.shelves.count)").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink2)
+                                ForEach(cp.shelves, id: \.name) { sh in
+                                    Text("· \(sh.name)").font(.system(size: 9)).foregroundStyle(Theme.muted)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("门格 · \(cp.doors.flatMap(\.shelves).count)").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink2)
+                                ForEach(cp.doors.flatMap(\.shelves), id: \.name) { bin in
+                                    Text("· \(bin.name)").font(.system(size: 9)).foregroundStyle(Theme.muted)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.white))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(cp.type.isFrozen ? Color(hex: "B4CBDA") : Color(hex: "C3D3DE"), lineWidth: 1))
+                }
             }
         }
     }
@@ -503,7 +639,9 @@ struct ManualModelEditor: View {
                             shelfRow(doorShelf, isDoorShelf: true)
                         }
                         Button {
-                            store.addDoorShelf(to: door, name: "第\(door.shelves.count + 1)格")
+                            let next = FridgeStylePlan.nextDoorShelfName(existing: door.shelves.map(\.name))
+                            store.addDoorShelf(to: door, name: next.name, insertAt: next.insertAt)
+                            store.flash("已增加：\(next.name)（名称可改）")
                         } label: {
                             Label("增加门格", systemImage: "plus")
                                 .font(.system(size: 11))
