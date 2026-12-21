@@ -335,6 +335,38 @@ try {
     (await page.locator('.net-banner.offline').count()) === 0);
 
   // ------------------------------------------------------------------
+  section('第十二轮：发现页菜谱搜索');
+  check('发现页有菜谱搜索框', (await page.locator('#recipeSearch').count()) === 1);
+  const beforeSearch = await page.locator('.rcard').count();
+  await page.fill('#recipeSearch', '鸡蛋 番茄');
+  await page.waitForTimeout(200);
+  const afterSearch = await page.locator('.rcard').count();
+  check('多关键词 AND 搜索生效（结果收敛）',
+    afterSearch > 0 && afterSearch < beforeSearch, `${beforeSearch} → ${afterSearch}`);
+  check('搜索时出现结果摘要',
+    (await page.locator('.search-summary').innerText()).includes('找到'));
+  check('搜索时输入焦点保留（未整页重绘）',
+    (await page.locator('#recipeSearch').inputValue()) === '鸡蛋 番茄');
+  check('搜索时出现清除按钮',
+    (await page.locator('[data-act="clearRecipeSearch"]').count()) === 1);
+  await page.click('[data-act="clearRecipeSearch"]');
+  await page.waitForTimeout(200);
+  check('清除搜索后恢复全部菜谱',
+    (await page.locator('.rcard').count()) === beforeSearch &&
+    (await page.locator('#recipeSearch').inputValue()) === '');
+  await page.fill('#recipeSearch', 'zzz不存在的菜zzz');
+  await page.waitForTimeout(150);
+  check('搜索无结果时显示空态',
+    (await page.locator('.empty h3').innerText()).includes('没有匹配'));
+  await page.click('[data-act="clearRecipeSearch"]');
+  await page.waitForTimeout(150);
+  await page.click('.tab[data-id="fridge"]');
+  await page.waitForTimeout(150);
+  check('消耗按钮用餐具图标而非孤立减号',
+    (await page.locator('[data-act="openConsume"] svg path[d="M5 12h14"]').count()) === 0 &&
+    (await page.locator('[data-act="openConsume"] svg').count()) === 1);
+
+  // ------------------------------------------------------------------
   section('推荐联动：删掉鸡蛋 → 西红柿炒鸡蛋缺 1 样');
   await page.click('.tab[data-id="discover"]');
   await page.waitForTimeout(300);

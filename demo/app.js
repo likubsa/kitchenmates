@@ -28,6 +28,8 @@ const I = {
   scan:    '<svg viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M3.5 12h17"/></svg>',
   grid:    '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>',
   minus:   '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  eat:     '<svg viewBox="0 0 24 24"><path d="M6 3v7a3 3 0 0 0 6 0V3"/><path d="M9 3v18M17.5 3c-1.7 1.3-2.5 3.5-2.5 6.5 0 2.2.8 3.5 2.5 3.5V21"/></svg>',
+  search:  '<svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5L21 21"/></svg>',
   door:    '<svg viewBox="0 0 24 24"><path d="M4 3h16v18H4z"/><path d="M4 9h16"/><path d="M4 15h16"/><path d="M16 11v2"/></svg>',
   image:   '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 17l5-5 4 4 3-2.5 4 4"/></svg>',
   photo:   '<svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="3.5"/><path d="M18 6.5l1.6-1.6"/></svg>',
@@ -60,7 +62,7 @@ let state = load() || seedState();
    - collapsed 当前间室内被手动收起的层 id（支持「单独开启单层」）
    - doorPage  门格二级页 { compId, doorId }；门格不再挤占主页面高度
    - focusComp 展开后需要滚动定位的间室序号 */
-const ui = { openComp: null, collapsed: new Set(), doorPage: null, focusComp: null };
+const ui = { openComp: null, collapsed: new Set(), doorPage: null, focusComp: null, recQuery: '' };
 /* 第十轮第 2 项：样式选择先暂存，只有保存建模时才可能重建分区并清空食材 */
 let pendingStyle = null;
 
@@ -415,6 +417,35 @@ function recommend(recTab) {
   return list;
 }
 
+/**
+ * 与 iOS RecommendationEngine.search 同款：多关键词 AND 模糊搜索。
+ * 覆盖菜名/分类/难度/食材/厨具/步骤/详情（四段 JSON 全文），全部转小写。
+ */
+function recipeSearchText(r) {
+  const d = r.detail || {};
+  const parts = [
+    r.name, RECIPE_CAT[r.cat] ? RECIPE_CAT[r.cat].name : '', r.diff || '',
+    ...(r.need || []), ...(r.tools || []), ...(r.steps || []),
+    d.description || '', d.categoryLabel || '',
+    ...((d.ingredients || []).map(x => x.name || '')),
+    ...((d.optionalIngredients || []).map(x => x.name || '')),
+    ...((d.prep || []).map(x => x.text || x.detail || '')),
+    ...((d.ratios || []).flatMap(x => x.parts || [])),
+    ...((d.cooking || []).map(x => x.text || x.detail || '')),
+    ...(d.notes || [])
+  ];
+  return parts.join(' ').toLowerCase();
+}
+
+function searchRecipes(query, list) {
+  const tokens = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return list;
+  return list.filter(x => {
+    const hay = recipeSearchText(x.r);
+    return tokens.every(t => hay.includes(t));
+  });
+}
+
 /* 统计 */
 function stats() {
   const pantry = pantryNames();
@@ -449,7 +480,7 @@ function renderNav() {
       <button class="tool-chip ${pend.length ? 'has-dot' : ''}" data-act="openCheckin">
         ${I.bell}<span>盘点</span>${pend.length ? `<b>${pend.length}</b>` : ''}
       </button>
-      <button class="tool-chip accent" data-act="openConsume">${I.minus}<span>消耗</span></button>
+      <button class="tool-chip accent" data-act="openConsume">${I.eat}<span>消耗</span></button>
       <button class="tool-chip accent" data-act="model">${I.layers}<span>建模</span></button>`;
   } else if (c.actions === 'kit') {
     actions = `<button class="tool-chip accent" data-act="addKit">${I.plus}<span>添加</span></button>`;
@@ -1202,7 +1233,7 @@ function openCheckin(kind) {
    ============================================================ */
 function renderDiscover() {
   const st = stats();
-  const list = recommend(state.recTab);
+  const list = searchRecipes(ui.recQuery, recommend(state.recTab));
 
   const counts = {
     all: allRecipes().length,
@@ -1214,6 +1245,25 @@ function renderDiscover() {
 
   const banner = `<div class="net-banner online">${I.book}<div>内置 ${allRecipes().length} 道菜谱 · 本地规则推荐，完全离线可用</div></div>`;
 
+  const searchBox = `
+    <div class="recipe-search ${ui.recQuery ? 'has-value' : ''}">
+      ${I.search}<input id="recipeSearch" type="search" autocomplete="off"
+        placeholder="搜菜名 / 食材 / 厨具，如 鸡蛋 番茄"
+        value="${esc(ui.recQuery)}">
+      ${ui.recQuery ? `<button class="rs-clear" data-act="clearRecipeSearch" title="清除搜索">${I.x}</button>` : ''}
+    </div>`;
+
+  return `
+    ${banner}
+    ${searchBox}
+    <div class="filter-bar">
+      ${RECIPE_TABS.map(t => `<button class="fchip ${state.recTab===t.k?'on':''}" data-act="recTab" data-id="${t.k}">${t.label}<span class="n">${counts[t.key]}</span></button>`).join('')}
+    </div>
+    <div id="recipeResults">${recipeResultsHTML(list)}</div>`;
+}
+
+/** 发现页结果区（搜索时局部替换，避免输入框失焦） */
+function recipeResultsHTML(list) {
   const cards = list.map(({ r, s }) => {
     const c = RECIPE_CAT[r.cat];
     const stCls = s.ready ? 'ok' : s.status === 'mid' ? 'mid' : 'low';
@@ -1249,15 +1299,11 @@ function renderDiscover() {
     </div>`;
   }).join('');
 
-  return `
-    ${banner}
-    <div class="filter-bar">
-      ${RECIPE_TABS.map(t => `<button class="fchip ${state.recTab===t.k?'on':''}" data-act="recTab" data-id="${t.k}">${t.label}<span class="n">${counts[t.key]}</span></button>`).join('')}
-    </div>
+  return `${ui.recQuery ? `<div class="search-summary">「${esc(ui.recQuery)}」找到 ${list.length} 道菜谱</div>` : ''}
     ${cards || `<div class="empty">
       <div class="empty-ico">${I.chef}</div>
-      <h3>这个筛选下暂时没有菜谱</h3>
-      <p>换个分类看看，或者到厨房补齐厨具与调料</p>
+      <h3>${ui.recQuery ? '没有匹配的菜谱' : '这个筛选下暂时没有菜谱'}</h3>
+      <p>${ui.recQuery ? '换个关键词，或点右侧 × 清除搜索' : '换个分类看看，或者到厨房补齐厨具与调料'}</p>
     </div>`}`;
 }
 
@@ -2431,6 +2477,7 @@ function bindEvents() {
 
     switch (act) {
       case 'tab':        if (t.dataset.id !== 'fridge') ui.doorPage = null;
+                         if (t.dataset.id !== 'discover') ui.recQuery = '';
                          state.tab = t.dataset.id; render(); break;
       case 'close':      closeSheet(); break;
       case 'recTab':     state.recTab = t.dataset.id; render(); break;
@@ -2439,6 +2486,13 @@ function bindEvents() {
       case 'goFridge':   state.tab = 'fridge'; render(); break;
       case 'myRecipes':  state.tab = 'discover'; state.recTab = 'all'; render();
                          toast('在发现页点击右上角 ＋ 可新增自定义菜谱'); break;
+      case 'clearRecipeSearch': {
+        ui.recQuery = '';
+        render();
+        const el = $('#recipeSearch');
+        if (el) { el.focus(); }
+        break;
+      }
 
       /* 冰箱 */
       case 'model':      openModelChoice(); break;
@@ -3164,13 +3218,33 @@ function bindEvents() {
     }
   });
 
-  /* 搜索过滤 */
+      /* 搜索过滤 */
   document.addEventListener('input', e => {
     if (e.target.id === 'foodSearch') {
       const q = e.target.value.trim();
       $$('#foodGrid .gitem').forEach(el => {
         el.style.display = !q || el.dataset.name.includes(q) ? '' : 'none';
       });
+    }
+    /* 发现页菜谱搜索：只更新结果区，保留输入焦点 */
+    if (e.target.id === 'recipeSearch') {
+      ui.recQuery = e.target.value;
+      const box = $('#recipeResults');
+      if (box) box.innerHTML = recipeResultsHTML(searchRecipes(ui.recQuery, recommend(state.recTab)));
+      const wrap = e.target.closest('.recipe-search');
+      if (wrap) {
+        wrap.classList.toggle('has-value', !!ui.recQuery);
+        /* 输入时同步清除按钮，避免整页重绘导致失焦 */
+        let clear = wrap.querySelector('.rs-clear');
+        if (ui.recQuery && !clear) {
+          clear = document.createElement('button');
+          clear.className = 'rs-clear';
+          clear.dataset.act = 'clearRecipeSearch';
+          clear.title = '清除搜索';
+          clear.innerHTML = I.x;
+          wrap.appendChild(clear);
+        } else if (!ui.recQuery && clear) clear.remove();
+      }
     }
   });
 
