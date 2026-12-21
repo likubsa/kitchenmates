@@ -784,23 +784,35 @@ struct FridgeExteriorView: View {
         let total = comp.allStorageSlots.reduce(0) { $0 + store.items(in: $1.shelf).count }
         let doors = comp.doors.filter { !$0.shelves.isEmpty }.sorted { $0.sortOrder < $1.sortOrder }
         return VStack(alignment: .leading, spacing: 8) {
+            // 整块头部都是打开入口：名称 + 温度 + 件数 + 明确的「点开查看」提示
             Button {
                 store.open(compartment: comp)
             } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(comp.name).font(.system(size: 13, weight: .bold))
-                        Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text(comp.name).font(.system(size: 14, weight: .bold))
                         if comp.type.isFrozen {
                             Image(systemName: "snowflake").font(.system(size: 11)).foregroundStyle(.blue)
                         }
+                        Spacer(minLength: 0)
+                        // 强提醒：整行可点的视觉提示
+                        HStack(spacing: 2) {
+                            Text("点开查看").font(.system(size: 10, weight: .semibold))
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(Capsule().fill(Theme.accent.opacity(0.10)))
                     }
-                    Text(comp.temperatureRange)
-                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: "8A7A62"))
-                    Text("\(total) 件 · \(comp.type.displayName)")
-                        .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                    HStack(spacing: 8) {
+                        Text(comp.temperatureRange)
+                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: "8A7A62"))
+                        Text("\(total) 件 · \(comp.type.displayName)")
+                            .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Theme.ink)
@@ -850,6 +862,11 @@ struct FridgeExteriorView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(comp.type.isFrozen ? Color(hex: "C6D6E4") : Color(hex: "D5CFC3"), lineWidth: 1)
         )
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onTapGesture {
+            // 卡片空白处也能打开该层；门格按钮是子视图，点击优先走它自己的动作
+            store.open(compartment: comp)
+        }
     }
 }
 

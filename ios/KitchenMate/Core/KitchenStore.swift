@@ -109,8 +109,8 @@ final class KitchenStore {
     var showingCameraGuide = false
     /// 温度设置针对的分区
     var editingTemperatureFor: FridgeCompartment?
-    /// 保质期编辑针对的厨房物品
-    var editingExpiryFor: KitchenItem?
+    /// 正在编辑的厨房物品（名称/数量/保质期/删除）
+    var editingKitchenItem: KitchenItem?
     /// 冰箱外观/单层：当前展开的间室（nil = 关门外观）
     var openCompartment: FridgeCompartment?
     /// 单层内被手动收起的层

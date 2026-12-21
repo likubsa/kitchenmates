@@ -123,8 +123,8 @@ struct MainTabView: View {
         .sheet(item: $store.editingTemperatureFor) { comp in
             TemperatureEditSheet(compartment: comp)
         }
-        .sheet(item: $store.editingExpiryFor) { item in
-            KitchenExpirySheet(item: item)
+        .sheet(item: $store.editingKitchenItem) { item in
+            KitchenItemEditorSheet(item: item)
         }
         .sheet(isPresented: $store.showingConsume) {
             ConsumeSheet()

@@ -30,31 +30,28 @@ struct KitchenView: View {
                     }
                 }
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-                    ForEach(store.kitchenItems(in: store.kitchenSection)) { item in
-                        KitchenItemTile(item: item)
+                // 只显示已有的物品（Demo 第八轮：未拥有的不再显示，标题角标仅计已有）
+                let owned = store.kitchenItems(in: store.kitchenSection).filter(\.isOwned)
+                if owned.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "square.stack.3d.up.slash")
+                            .font(.system(size: 34)).foregroundStyle(Theme.muted)
+                        Text("这一类还没有已拥有的物品")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("点右上角「＋ 添加」录入，或切到其他分类看看")
+                            .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
                     }
-                    Button {
-                        showingAddSheet = true
-                    } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 19, weight: .light))
-                            Text("添加")
-                                .font(.system(size: 11.5, weight: .semibold))
+                    .frame(maxWidth: .infinity).padding(.vertical, 40)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                        ForEach(owned) { item in
+                            KitchenItemTile(item: item)
                         }
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: 88)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                        )
                     }
-                    .buttonStyle(.plain)
                 }
 
                 HintBanner(icon: "frying.pan",
-                          text: "点击卡片可切换「有 / 没有」。这些信息会直接影响推荐结果——比如没有烤箱，就不会再推烤箱类菜品。")
+                          text: "这里只显示已拥有的物品。点卡片可改名称、数量、保质期或删除；这些信息会直接影响推荐结果。")
 
                 HintBanner(icon: "photo",
                           text: "点卡片左下角的相机按钮，可把厨具/调料替换成真实照片——图片压缩后只存本机，离线也能显示。")
@@ -62,8 +59,6 @@ struct KitchenView: View {
                 if !store.expiringKitchenItems.isEmpty {
                     kitchenExpiryBanner
                 }
-
-                summaryCard
             }
             .padding(.horizontal, 18)
             .padding(.top, 4)
@@ -103,24 +98,6 @@ struct KitchenView: View {
         )
     }
 
-    private var summaryCard: some View {
-        let items = store.kitchenItems(in: store.kitchenSection)
-        let owned = items.filter(\.isOwned).count
-        return HStack(spacing: 12) {
-            FoodBadge(text: "\(owned)",
-                      color: Theme.accent, size: 30)
-                .font(.system(size: 13, weight: .bold))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(store.kitchenSection.title) · 共 \(items.count) 项")
-                    .font(.system(size: 14, weight: .semibold))
-                Text("已拥有 \(owned) 项，未拥有 \(items.count - owned) 项")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.muted)
-            }
-            Spacer()
-        }
-        .card()
-    }
 }
 
 // MARK: - 厨房物品磁贴
@@ -139,7 +116,7 @@ struct KitchenItemTile: View {
 
     var body: some View {
         Button {
-            store.toggle(kitchenItem: item)
+            store.editingKitchenItem = item
         } label: {
             VStack(spacing: 7) {
                 ZStack(alignment: .topTrailing) {
@@ -154,19 +131,12 @@ struct KitchenItemTile: View {
                         FoodBadge(text: item.name, color: tint, size: 30)
                             .font(.system(size: 13, weight: .bold))
                     }
-                    if item.isOwned {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 15))
-                            .foregroundStyle(Theme.success)
-                            .background(Circle().fill(.white).scaleEffect(0.7))
-                            .offset(x: 5, y: -4)
-                    }
                 }
                 Text(item.name)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                Text(item.isOwned ? (item.quantityText.isEmpty ? "已有" : "有 · \(item.quantityText)") : "没有")
+                Text(item.quantityText.isEmpty ? "已有" : item.quantityText)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.muted)
                 if let days = item.remainingDays {
@@ -188,7 +158,6 @@ struct KitchenItemTile: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Color(hex: "EFEAE1"), lineWidth: 1)
             )
-            .opacity(item.isOwned ? 1 : 0.45)
             .overlay(alignment: .bottomLeading) {
                 // 相机按钮：替换为真实图片
                 Button {
@@ -213,9 +182,9 @@ struct KitchenItemTile: View {
                 Label(item.hasImage ? "更换图片" : "用真实图片替换", systemImage: "camera")
             }
             Button {
-                store.editingExpiryFor = item
+                store.editingKitchenItem = item
             } label: {
-                Label(item.remainingDays == nil ? "设置保质期" : "更新保质期", systemImage: "calendar.badge.clock")
+                Label("编辑名称 / 数量 / 保质期", systemImage: "square.and.pencil")
             }
             Button(role: .destructive) {
                 store.delete(kitchenItem: item)
@@ -228,59 +197,110 @@ struct KitchenItemTile: View {
 
 // MARK: - 厨房物品保质期设置
 
-struct KitchenExpirySheet: View {
+struct KitchenItemEditorSheet: View {
     @Environment(KitchenStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let item: KitchenItem
+    @State private var name: String = ""
+    @State private var quantity: String = ""
     @State private var hasExpiry = false
     @State private var days = 7
+    @State private var showingDeleteConfirm = false
+    /// 调味品/常备食材才有保质期字段（与 Demo 一致）
+    private var showExpiry: Bool { item.kind != .cookware }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     HStack(spacing: 10) {
-                        FoodBadge(text: item.name, color: item.kind == .staple ? Color(hex: "A8894E") : Color(hex: "8A6BA8"), size: 36)
+                        if let img = store.image(for: item) {
+                            Image(uiImage: img)
+                                .resizable().scaledToFill()
+                                .frame(width: 46, height: 46)
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        } else {
+                            FoodBadge(text: item.name, color: item.kind == .cookware ? Theme.cold
+                                      : item.kind == .seasoning ? Color(hex: "8A6BA8") : Color(hex: "A8894E"), size: 38)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.name).font(.system(size: 14, weight: .semibold))
                             Text(item.kind.displayName).font(.system(size: 11)).foregroundStyle(Theme.muted)
                         }
+                        Spacer()
+                        Button { store.showingImagePickerFor = item } label: {
+                            Image(systemName: "camera").font(.system(size: 14))
+                        }
+                        .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                        .accessibilityLabel("更换实物图片")
                     }
                 }
-                Section {
-                    Toggle("设置保质期", isOn: $hasExpiry)
-                    if hasExpiry {
-                        Stepper(value: $days, in: -30...365) {
-                            HStack {
-                                Text("剩余天数")
-                                Spacer()
-                                Text(days < 0 ? "已过期 \(abs(days)) 天" : "\(days) 天")
-                                    .foregroundStyle(days < 0 ? Theme.danger : days <= 2 ? Theme.warning : Theme.ink)
+
+                Section("名称") {
+                    TextField("名称", text: $name)
+                }
+                Section("数量 / 规格") {
+                    TextField("如 2 袋 / 5L / 1 台", text: $quantity)
+                }
+
+                if showExpiry {
+                    Section {
+                        Toggle("设置保质期", isOn: $hasExpiry)
+                        if hasExpiry {
+                            Stepper(value: $days, in: -30...365) {
+                                HStack {
+                                    Text("剩余天数")
+                                    Spacer()
+                                    Text(days < 0 ? "已过期 \(abs(days)) 天" : "\(days) 天")
+                                        .foregroundStyle(days < 0 ? Theme.danger : days <= 2 ? Theme.warning : Theme.ink)
+                                }
                             }
                         }
+                    } footer: {
+                        Text("0~2 天会在厨房页标为临期，过期标红。")
                     }
-                } footer: {
-                    Text("0~2 天会在厨房页标为临期，过期标红。厨具通常无需设置保质期。")
+                }
+
+                Section {
+                    Button(role: .destructive) { showingDeleteConfirm = true } label: {
+                        Label("删除「\(item.name)」", systemImage: "trash")
+                    }
                 }
             }
-            .navigationTitle("保质期")
+            .navigationTitle("编辑物品")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("取消") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("保存") {
-                        store.updateExpiry(kitchenItem: item, remainingDays: hasExpiry ? days : nil)
+                        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        store.rename(kitchenItem: item, name: n.isEmpty ? item.name : n, quantity: quantity)
+                        store.updateExpiry(kitchenItem: item, remainingDays: showExpiry && hasExpiry ? days : nil)
                         dismiss()
-                        store.flash("「\(item.name)」保质期已更新")
+                        store.flash("「\(n.isEmpty ? item.name : n)」已更新")
                     }
+                    .fontWeight(.semibold)
                 }
             }
             .onAppear {
+                name = item.name
+                quantity = item.quantityText
                 if let d = item.remainingDays { hasExpiry = true; days = d }
+            }
+            .alert("删除「\(item.name)」？", isPresented: $showingDeleteConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("删除", role: .destructive) {
+                    store.delete(kitchenItem: item)
+                    dismiss()
+                    store.flash("已删除「\(item.name)」")
+                }
+            } message: {
+                Text("删除后不可恢复，该物品将不再参与推荐。")
             }
         }
     }
 }
+
 
 // MARK: - 添加厨房物品
 
