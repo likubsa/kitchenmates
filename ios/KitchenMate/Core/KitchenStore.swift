@@ -111,6 +111,8 @@ final class KitchenStore {
     var editingTemperatureFor: FridgeCompartment?
     /// 正在编辑的厨房物品（名称/数量/保质期/删除）
     var editingKitchenItem: KitchenItem?
+    /// 全屏放大的实物图（点图片查看，非相机按钮）
+    var zoomedImage: UIImage?
     /// 冰箱外观/单层：当前展开的间室（nil = 关门外观）
     var openCompartment: FridgeCompartment?
     /// 单层内被手动收起的层

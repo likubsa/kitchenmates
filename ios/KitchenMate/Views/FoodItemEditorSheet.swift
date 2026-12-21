@@ -84,6 +84,7 @@ struct FoodItemEditorSheet: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Rectangle())
                     }
                 }
 

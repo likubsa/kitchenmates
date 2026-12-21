@@ -376,3 +376,45 @@ struct FridgeStyleIcon: View {
         return p
     }
 }
+
+/// 图片放大用的可识别包装（fullScreenCover item 需要 Identifiable）
+struct IdentifiedImage: Identifiable {
+    let id = UUID()
+    let image: UIImage
+}
+
+/// 全屏图片放大：点任意处关闭
+struct ImageZoomView: View {
+    let image: UIImage
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .padding(24)
+            VStack {
+                HStack {
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(Color.white.opacity(0.16)))
+                    }
+                    .padding(20)
+                }
+                Spacer()
+                Text("点任意处关闭")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.bottom, 30)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { dismiss() }
+    }
+}

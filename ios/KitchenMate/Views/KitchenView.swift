@@ -6,6 +6,7 @@ import SwiftData
 struct KitchenView: View {
     @Environment(KitchenStore.self) private var store
     @State private var showingAddSheet = false
+    @State private var searchText = ""
 
     var body: some View {
         @Bindable var store = store
@@ -32,13 +33,14 @@ struct KitchenView: View {
 
                 // 只显示已有的物品（Demo 第八轮：未拥有的不再显示，标题角标仅计已有）
                 let owned = store.kitchenItems(in: store.kitchenSection).filter(\.isOwned)
+                    .filter { searchText.isEmpty || $0.name.localizedCaseInsensitiveContains(searchText) }
                 if owned.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "square.stack.3d.up.slash")
                             .font(.system(size: 34)).foregroundStyle(Theme.muted)
-                        Text("这一类还没有已拥有的物品")
+                        Text(searchText.isEmpty ? "这一类还没有已拥有的物品" : "没有匹配的物品")
                             .font(.system(size: 13, weight: .semibold))
-                        Text("点右上角「＋ 添加」录入，或切到其他分类看看")
+                        Text(searchText.isEmpty ? "点右上角「＋ 添加」录入，或切到其他分类看看" : "换个关键词，或清除搜索")
                             .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40)
@@ -65,6 +67,7 @@ struct KitchenView: View {
             .padding(.bottom, 24)
         }
         .background(Theme.bg)
+        .searchable(text: $searchText, prompt: "搜索厨具 / 调料 / 常备食材")
         .navigationTitle("厨房清单")
         .sheet(isPresented: $showingAddSheet) {
             AddKitchenItemSheet()
@@ -122,11 +125,17 @@ struct KitchenItemTile: View {
                 ZStack(alignment: .topTrailing) {
                     // 有真实图片时显示缩略图，否则显示首字徽标
                     if let img = store.image(for: item) {
-                        Image(uiImage: img)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 46, height: 46)
-                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        // 点图片放大查看；相机按钮在左下角独立，不冲突
+                        Button {
+                            store.zoomedImage = img
+                        } label: {
+                            Image(uiImage: img)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 46, height: 46)
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
                     } else {
                         FoodBadge(text: item.name, color: tint, size: 30)
                             .font(.system(size: 13, weight: .bold))

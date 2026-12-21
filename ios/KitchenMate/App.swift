@@ -129,6 +129,13 @@ struct MainTabView: View {
         .sheet(isPresented: $store.showingConsume) {
             ConsumeSheet()
         }
+        // 全屏图片放大：点任意处关闭
+        .fullScreenCover(item: Binding(
+            get: { store.zoomedImage.map { IdentifiedImage(image: $0) } },
+            set: { if $0 == nil { store.zoomedImage = nil } }
+        )) { identified in
+            ImageZoomView(image: identified.image)
+        }
         .fullScreenCover(isPresented: $store.showingCameraGuide) {
             CameraGuideView()
         }

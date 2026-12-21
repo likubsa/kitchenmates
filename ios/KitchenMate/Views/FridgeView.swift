@@ -166,12 +166,14 @@ struct FridgeView: View {
                 .foregroundStyle(Theme.ink2)
 
                 Spacer()
-                Text("\(comp.temperatureRange) · \(comp.allStorageSlots.count)位")
+                Text("\(comp.temperatureRange) · \(comp.shelves.filter { $0.door == nil }.count)层")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.muted)
             }
 
-            ForEach(comp.shelves.sorted { $0.sortOrder < $1.sortOrder }) { shelf in
+            // 只渲染柜内层；门格 shelf 也挂着 compartment，必须按 door == nil 过滤，
+            // 否则打开冷藏室会把 3 个门格一起显示出来（门格应单独从外观点开）
+            ForEach(comp.shelves.filter { $0.door == nil }.sorted { $0.sortOrder < $1.sortOrder }) { shelf in
                 FoldableShelfView(shelf: shelf,
                                   collapsed: store.collapsedShelfIDs.contains(shelf.uuid),
                                   draggingItem: $draggingItem,
@@ -481,6 +483,7 @@ struct DoorItemChip: View {
                 .fill(item.isExpired ? Color(hex: "FDF1EF")
                       : item.isExpiringSoon ? Color(hex: "FFF8EE") : Theme.surface)
         )
+        .contentShape(Rectangle())
         .onTapGesture { store.showingItemEditor = item }
     }
 }
@@ -600,16 +603,13 @@ struct ShelfItemChip: View {
         VStack(spacing: 3) {
             ZStack(alignment: .topTrailing) {
                 FoodBadge(text: item.name, color: Color(hex: item.category.hexColor), size: 26)
-                if item.isExpired {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 9))
-                        .foregroundStyle(Theme.danger)
-                        .offset(x: 3, y: -3)
-                } else if item.isExpiringSoon {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(Color(hex: "E8A85C"))
-                        .offset(x: 3, y: -3)
+                if item.isExpired || item.isExpiringSoon {
+                    // 临期/过期角标：加白底衬、放大、外移，避免贴住图标看不清
+                    Image(systemName: item.isExpired ? "xmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(item.isExpired ? Theme.danger : Color(hex: "D98A22"))
+                        .background(Circle().fill(.white).frame(width: 14, height: 14))
+                        .offset(x: 8, y: -8)
                 }
             }
             Text(item.name)
@@ -649,6 +649,8 @@ struct ShelfItemChip: View {
 struct FoodItemRow: View {
     @Environment(KitchenStore.self) private var store
     let item: FoodItem
+    /// 自定义点击动作；不传时走全局食材编辑弹窗
+    var onTap: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 11) {
@@ -673,7 +675,11 @@ struct FoodItemRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .card(padding: 0)
-        .onTapGesture { store.showingItemEditor = item }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let onTap { onTap() }
+            else { store.showingItemEditor = item }
+        }
     }
 }
 
@@ -1020,6 +1026,8 @@ struct DoorDetailView: View {
 struct ExpiringSheet: View {
     @Environment(KitchenStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// 点临期行时立即弹出详情，不等外层 sheet 关闭
+    @State private var selectedItem: FoodItem?
 
     private var items: [FoodItem] {
         store.expiringItems.sorted { $0.remainingDays < $1.remainingDays }
@@ -1035,7 +1043,7 @@ struct ExpiringSheet: View {
                 } else {
                     Section {
                         ForEach(items) { item in
-                            FoodItemRow(item: item)
+                            FoodItemRow(item: item) { selectedItem = item }
                         }
                     } header: {
                         Text("共 \(items.count) 件 · 建议优先消耗或清理")
@@ -1057,6 +1065,10 @@ struct ExpiringSheet: View {
                     }
                     .disabled(items.isEmpty)
                 }
+            }
+            // 详情直接在当前 sheet 上弹出，位置和时机符合预期
+            .sheet(item: $selectedItem) { item in
+                FoodItemEditorSheet(item: item)
             }
         }
     }
