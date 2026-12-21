@@ -778,7 +778,7 @@ struct FridgeExteriorView: View {
     }
 
     private func exteriorCard(_ comp: FridgeCompartment) -> some View {
-        let total = comp.allStorageSlots.reduce(0) { $0 + store.items(in: $1).count }
+        let total = comp.allStorageSlots.reduce(0) { $0 + store.items(in: $1.shelf).count }
         let doors = comp.doors.filter { !$0.shelves.isEmpty }.sorted { $0.sortOrder < $1.sortOrder }
         return VStack(alignment: .leading, spacing: 8) {
             Button {
@@ -901,7 +901,7 @@ struct FoldableShelfView: View {
             }
         }
         .onDrop(of: [.text], delegate: ShelfDropDelegate(
-            shelf: shelf, draggingItem: $draggingItem, dropTarget: $dropTarget, store: store))
+            shelf: shelf, draggingItem: $draggingItem, dropTarget: $dropTarget))
         .padding(7)
         .background(
             RoundedRectangle(cornerRadius: 9)
