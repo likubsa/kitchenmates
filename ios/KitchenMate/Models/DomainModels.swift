@@ -218,7 +218,8 @@ final class FridgeCompartment {
     var temperatureRange: String = "2~6°C"
     var sortOrder: Int = 0
     /// 冰箱门型（外观排布依据）。默认值保证旧存档平滑迁移。
-    var style: FridgeStyle = .double
+    /// @Model 宏要求默认值使用全限定枚举名。
+    var style: FridgeStyle = FridgeStyle.double
 
     @Relationship(deleteRule: .cascade, inverse: \Shelf.compartment)
     var shelves: [Shelf] = []
@@ -258,9 +259,9 @@ final class FridgeDoor {
     var name: String = ""
     var sortOrder: Int = 0
     /// 门在人的左/右侧（外观上横向排布用）
-    var side: DoorSide = .single
+    var side: DoorSide = DoorSide.single
     /// 门轴方向
-    var hinge: HingeDirection = .left
+    var hinge: HingeDirection = HingeDirection.left
 
     var compartment: FridgeCompartment?
 

@@ -89,12 +89,12 @@ enum ConsumeParser {
         if let wa = weight[a], let wb = weight[b] {
             let rate = wa / wb
             return ConsumeConversion(ok: true, value: (qty * rate * 100).rounded() / 100,
-                                     note: "已换算：1\(from) = \(rate) \(to)")
+                                     note: "已换算：1\(from) = \(Self.fmt(rate))\(to)")
         }
         if let va = volume[a], let vb = volume[b] {
             let rate = va / vb
             return ConsumeConversion(ok: true, value: (qty * rate * 100).rounded() / 100,
-                                     note: "已换算：1\(from) = \(rate) \(to)")
+                                     note: "已换算：1\(from) = \(Self.fmt(rate))\(to)")
         }
         return .failed("「\(from)」和库存单位「\(to)」不能直接换算，请修改数量或单位")
     }
@@ -121,6 +121,11 @@ enum ConsumeParser {
     static func parseAll(_ text: String) -> [ConsumeSegment] {
         let parts = text.components(separatedBy: CharacterSet(charactersIn: ",，、;；\n"))
         return parts.compactMap { parse($0) }
+    }
+
+    /// 数值格式化：整数不带 .0，小数保留
+    private static func fmt(_ v: Double) -> String {
+        v.rounded() == v ? String(Int(v)) : String(v)
     }
 
     /// 名称归一化（同义词），用于匹配库存。
