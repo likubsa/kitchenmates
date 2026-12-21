@@ -20,15 +20,19 @@ struct KitchenMateApp: App {
             HouseholdProfile.self,
             InventoryCheckin.self
         ])
+        // 数据库文件名带 schema 版本。模型结构变化（新增门型/门轴/间室类型）后
+        // 换用新文件，避免覆盖安装旧版时 SwiftData 自动迁移失败导致启动闪退。
+        // 旧文件保留不删，仅不再读取；Demo 阶段以稳定启动优先。
+        let storeURL = URL.documentsDirectory.appending(path: "kitchenmate-v2.store")
         let configuration = ModelConfiguration(
             schema: schema,
-            isStoredInMemoryOnly: false,
+            url: storeURL,
             cloudKitDatabase: .none
         )
         do {
             return try ModelContainer(for: schema, configurations: [configuration])
         } catch {
-            // 持久层初始化失败时降级为内存存储，保证 App 仍可运行
+            // 新库仍失败时降级为内存存储，保证 App 至少能打开（不持久化）
             let fallback = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
             // swiftlint:disable:next force_try
             return try! ModelContainer(for: schema, configurations: [fallback])
