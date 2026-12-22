@@ -25,12 +25,12 @@ struct ConsumeSheet: View {
 
     private var canConfirm: Bool {
         !segments.isEmpty && segments.indices.allSatisfy { i in
-            guard let shelf = selectedShelf(at: i) else { return false }
-            let target = ConsumeParser.canonicalName(segments[i].name)
-            return shelf.items.contains { item in
-                let n = ConsumeParser.canonicalName(item.name)
-                return n == target || n.contains(target) || target.contains(n)
-            }
+            guard let item = matchedItem(at: i) else { return false }
+            let to = item.unit.isEmpty ? segments[i].editUnit : item.unit
+            // 单位不能直接换算时禁止确认，避免"提示成功但什么都没扣"
+            return ConsumeParser.convert(qty: segments[i].editQty,
+                                         from: segments[i].editUnit,
+                                         to: to).ok
         }
     }
 
@@ -95,6 +95,12 @@ struct ConsumeSheet: View {
             }
             return matches.first { $0.door == nil }?.uuid ?? matches.first?.uuid ?? UUID()
         }
+        // 输入了食材名但没写单位时，自动预填库存单位（避免"鸡胸肉"显示空单位、扣减失效）
+        for i in segments.indices where segments[i].editUnit.isEmpty {
+            if let item = matchedItem(at: i), !item.unit.isEmpty {
+                segments[i].editUnit = item.unit
+            }
+        }
     }
 
     private func selectedShelf(at i: Int) -> Shelf? {
@@ -102,14 +108,24 @@ struct ConsumeSheet: View {
         return allShelves.first { $0.uuid == selectedShelf[i] }
     }
 
+    /// 当前段在所选层里真正匹配到的食材（取单位必须用这个，不能取该层第一个食材）
+    private func matchedItem(at i: Int) -> FoodItem? {
+        guard i < segments.count, let shelf = selectedShelf(at: i) else { return nil }
+        let target = ConsumeParser.canonicalName(segments[i].name)
+        return shelf.items.first { item in
+            let n = ConsumeParser.canonicalName(item.name)
+            return n == target || n.contains(target) || target.contains(n)
+        }
+    }
+
     @ViewBuilder
     private func segmentCard(_ i: Int) -> some View {
         let seg = segments[i]
-        let shelf = selectedShelf(at: i)
-        let conv = shelf.map {
+        let matched = matchedItem(at: i)
+        let conv = matched.map {
             ConsumeParser.convert(qty: seg.editQty,
                                   from: seg.editUnit,
-                                  to: $0.items.first?.unit ?? seg.editUnit)
+                                  to: $0.unit.isEmpty ? seg.editUnit : $0.unit)
         }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -141,7 +157,7 @@ struct ConsumeSheet: View {
                 }
                 HStack {
                     Text("单位").font(.system(size: 10)).foregroundStyle(Theme.muted)
-                    TextField("单位", text: Binding(
+                    TextField(matched?.unit ?? "单位", text: Binding(
                         get: { segments[i].editUnit },
                         set: { segments[i].editUnit = $0 }
                     ))

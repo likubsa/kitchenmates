@@ -366,6 +366,7 @@ final class KitchenStore {
         item.shelf = shelf
         item.updatedAt = Date()
         save()
+        reload()
     }
 
     func update(item: FoodItem, quantity: Double, unit: String, remainingDays: Int) {
@@ -374,11 +375,13 @@ final class KitchenStore {
         item.remainingDays = remainingDays
         item.updatedAt = Date()
         save()
+        reload()
     }
 
     func delete(item: FoodItem) {
         modelContext.delete(item)
         save()
+        reload()
     }
 
     // MARK: - 厨房清单
@@ -387,6 +390,7 @@ final class KitchenStore {
         kitchenItem.isOwned.toggle()
         kitchenItem.updatedAt = Date()
         save()
+        reload()
     }
 
     @discardableResult
@@ -431,6 +435,7 @@ final class KitchenStore {
         }
         modelContext.delete(kitchenItem)
         save()
+        reload()
     }
 
     // MARK: - 厨具实物图片
@@ -529,6 +534,7 @@ final class KitchenStore {
     func delete(recipe: Recipe) {
         modelContext.delete(recipe)
         save()
+        reload()
     }
 
     // MARK: - 冰箱结构
@@ -541,6 +547,7 @@ final class KitchenStore {
                                       sortOrder: compartments.count)
         modelContext.insert(comp)
         save()
+        reload()
         return comp
     }
 
@@ -550,6 +557,7 @@ final class KitchenStore {
         shelf.compartment = compartment
         modelContext.insert(shelf)
         save()
+        reload()
         return shelf
     }
 
@@ -560,6 +568,7 @@ final class KitchenStore {
         }
         modelContext.delete(shelf)
         save()
+        reload()
     }
 
     func rename(compartment: FridgeCompartment, name: String, type: CompartmentType) {
@@ -601,6 +610,7 @@ final class KitchenStore {
         door.compartment = compartment
         modelContext.insert(door)
         save()
+        reload()
         return door
     }
 
@@ -632,6 +642,7 @@ final class KitchenStore {
         }
         modelContext.delete(door)
         save()
+        reload()
     }
 
     /// 删除门格（其内食材一并移除）
@@ -641,11 +652,13 @@ final class KitchenStore {
         }
         modelContext.delete(doorShelf)
         save()
+        reload()
     }
 
     func rename(door: FridgeDoor, name: String) {
         door.name = name
         save()
+        reload()
     }
 
     // MARK: - 冰箱外观 / 单层 / 门格二级页
@@ -815,7 +828,8 @@ final class KitchenStore {
             let toUnit = item.unit.isEmpty ? seg.editUnit : item.unit
             let conv = ConsumeParser.convert(qty: seg.editQty, from: seg.editUnit, to: toUnit)
             guard conv.ok else { continue }
-            let after = (item.quantity - conv.value * 100) / 100
+            // conv.value 已是换算后的库存单位数量，直接相减即可
+            let after = item.quantity - conv.value
             if after <= 0 {
                 modelContext.delete(item)
                 removed += 1

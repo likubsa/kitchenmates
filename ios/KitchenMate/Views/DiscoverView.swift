@@ -237,6 +237,7 @@ struct RecipeDetailSheet: View {
     @Environment(KitchenStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let recipe: Recipe
+    @State private var showingDeleteConfirm = false
 
     private var match: RecipeMatch {
         let snapshot = RecommendationEngine.snapshot(foodItems: store.foodItems,
@@ -280,13 +281,22 @@ struct RecipeDetailSheet: View {
                 if recipe.isCustom {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(role: .destructive) {
-                            store.delete(recipe: recipe)
-                            dismiss()
+                            showingDeleteConfirm = true
                         } label: {
                             Image(systemName: "trash")
                         }
                     }
                 }
+            }
+            .alert("删除菜谱？", isPresented: $showingDeleteConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("删除", role: .destructive) {
+                    store.delete(recipe: recipe)
+                    dismiss()
+                    store.flash("已删除「\(recipe.name)」")
+                }
+            } message: {
+                Text("删除后不可恢复，自定义菜谱将从发现页移除。")
             }
         }
     }
