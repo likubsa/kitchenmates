@@ -443,7 +443,7 @@ struct DoorShelfView: View {
                               style: StrokeStyle(lineWidth: isTarget ? 1.5 : 1, dash: isTarget ? [] : [3, 2]))
         )
         .onDrop(of: [.text], delegate: ShelfDropDelegate(
-            shelf: shelf,
+            shelf: shelf, store: store,
             draggingItem: $draggingItem,
             dropTarget: $dropTarget
         ))
@@ -561,7 +561,7 @@ struct ShelfView: View {
                               style: StrokeStyle(lineWidth: isTarget ? 1.5 : 1, dash: isTarget ? [] : [4, 3]))
         )
         .onDrop(of: [.text], delegate: ShelfDropDelegate(
-            shelf: shelf,
+            shelf: shelf, store: store,
             draggingItem: $draggingItem,
             dropTarget: $dropTarget
         ))
@@ -572,9 +572,11 @@ struct ShelfView: View {
 
 struct ShelfDropDelegate: DropDelegate {
     let shelf: Shelf
+    /// 不能在这里用 @Environment：DropDelegate 不是 View，SwiftUI 不会注入环境，
+    /// 运行时访问 store 会崩溃。必须由调用方显式传入。
+    let store: KitchenStore
     @Binding var draggingItem: FoodItem?
     @Binding var dropTarget: Shelf?
-    @Environment(KitchenStore.self) private var store
 
     func dropEntered(info: DropInfo) {
         dropTarget = shelf
@@ -585,9 +587,17 @@ struct ShelfDropDelegate: DropDelegate {
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        defer { draggingItem = nil; dropTarget = nil }
-        guard let item = draggingItem, item.shelf?.uuid != shelf.uuid else { return false }
-        store.move(item: item, to: shelf)
+        guard let item = draggingItem, item.shelf?.uuid != shelf.uuid else {
+            draggingItem = nil
+            dropTarget = nil
+            return false
+        }
+        // 先结束拖拽状态，再在下一轮主队列写 SwiftData，避免拖拽会话与视图重建重叠导致崩溃
+        draggingItem = nil
+        dropTarget = nil
+        DispatchQueue.main.async {
+            store.move(item: item, to: shelf)
+        }
         return true
     }
 }
@@ -932,7 +942,7 @@ struct FoldableShelfView: View {
             }
         }
         .onDrop(of: [.text], delegate: ShelfDropDelegate(
-            shelf: shelf, draggingItem: $draggingItem, dropTarget: $dropTarget))
+            shelf: shelf, store: store, draggingItem: $draggingItem, dropTarget: $dropTarget))
         .padding(7)
         .background(
             RoundedRectangle(cornerRadius: 9)
