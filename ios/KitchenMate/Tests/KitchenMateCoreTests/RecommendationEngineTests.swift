@@ -203,6 +203,29 @@ final class RecommendationEngineTests: XCTestCase {
         XCTAssertEqual(ranked.map { $0.recipe.name }, ["能做的", "差一点的", "缺很多的"])
     }
 
+    /// 发现页按匹配度严格递减：即使缺口更多，匹配度更高的也必须排在前面（与 Demo 一致）
+    func testRankOrdersByPercentageFirst() {
+        let highPctMoreLack = makeRecipe(
+            name: "高匹配多缺口",
+            ingredients: [("鸡蛋", .fridge), ("番茄", .fridge), ("土豆", .fridge),
+                          ("胡萝卜", .fridge), ("青椒", .fridge)]
+        )
+        let lowPctLessLack = makeRecipe(
+            name: "低匹配少缺口",
+            ingredients: [("鸡蛋", .fridge), ("松露", .fridge)]
+        )
+
+        let ranked = engine.rank(
+            recipes: [lowPctLessLack, highPctMoreLack],
+            snapshot: snapshot(fridge: ["鸡蛋", "番茄", "土豆"])
+        )
+
+        XCTAssertEqual(ranked.map(\.percentage), [60, 50])
+        XCTAssertEqual(ranked.map(\.lackCount), [2, 1])
+        XCTAssertEqual(ranked.map { $0.recipe.name }, ["高匹配多缺口", "低匹配少缺口"])
+        XCTAssertEqual(ranked.map(\.percentage), ranked.map(\.percentage).sorted(by: >))
+    }
+
     func testRankBreaksTieByShorterCookingTime() {
         let slow = makeRecipe(name: "慢炖", ingredients: [("鸡蛋", .fridge)], minutes: 90)
         let fast = makeRecipe(name: "快手", ingredients: [("鸡蛋", .fridge)], minutes: 10)

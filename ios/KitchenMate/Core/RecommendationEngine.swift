@@ -197,7 +197,8 @@ struct RecommendationEngine {
         )
     }
 
-    /// 批量评估并排序：可做优先 → 缺口少优先 → 匹配度高优先 → 耗时短优先
+    /// 批量评估并排序：匹配度高优先 → 缺口少优先 → 层级优先 → 耗时短优先 → 菜名稳定排序。
+    /// 与 Demo recommend() 一致：用户看到的匹配度数字必须严格递减，避免「90% 排在 60% 后面」。
     func rank(
         recipes: [Recipe],
         snapshot: KitchenSnapshot
@@ -205,10 +206,13 @@ struct RecommendationEngine {
         recipes
             .map { evaluate($0, snapshot: snapshot) }
             .sorted { lhs, rhs in
-                if lhs.tier.tier != rhs.tier.tier { return lhs.tier.tier < rhs.tier.tier }
-                if lhs.lackCount != rhs.lackCount { return lhs.lackCount < rhs.lackCount }
                 if lhs.percentage != rhs.percentage { return lhs.percentage > rhs.percentage }
-                return lhs.recipe.cookingMinutes < rhs.recipe.cookingMinutes
+                if lhs.lackCount != rhs.lackCount { return lhs.lackCount < rhs.lackCount }
+                if lhs.tier.tier != rhs.tier.tier { return lhs.tier.tier < rhs.tier.tier }
+                if lhs.recipe.cookingMinutes != rhs.recipe.cookingMinutes {
+                    return lhs.recipe.cookingMinutes < rhs.recipe.cookingMinutes
+                }
+                return lhs.recipe.name < rhs.recipe.name
             }
     }
 

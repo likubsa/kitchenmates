@@ -553,7 +553,9 @@ final class KitchenStore {
 
     @discardableResult
     func addShelf(to compartment: FridgeCompartment, name: String) -> Shelf {
-        let shelf = Shelf(name: name, sortOrder: compartment.shelves.count)
+        // 门格也挂在 compartment.shelves 上，柜内层排序只数非门格，避免层号跳号
+        let cabinetCount = compartment.shelves.filter { $0.door == nil }.count
+        let shelf = Shelf(name: name, sortOrder: cabinetCount)
         shelf.compartment = compartment
         modelContext.insert(shelf)
         save()
@@ -574,11 +576,12 @@ final class KitchenStore {
     func rename(compartment: FridgeCompartment, name: String, type: CompartmentType) {
         compartment.name = name
         compartment.type = type
-        // 只在温度从未被自定义时才跟随类型重置；已有自定义温度则保留
-        let defaults = type == .freezer ? "-18°C" : "2~6°C"
-        let legacyDefaults = ["-18°C", "2~6°C", "-18℃", "2~6℃"]
-        if legacyDefaults.contains(compartment.temperatureRange) {
-            compartment.temperatureRange = defaults
+        // 只在温度仍是某一类型的默认值（含旧存档写法）时才跟随类型重置；
+        // 用户自定义过的温度保留，避免切换类型时误改。
+        let knownDefaults = Set(CompartmentType.allCases.map(\.defaultTemperature))
+            .union(["-18℃", "2~6℃", "-18~8℃", "-7℃", "0℃", "3~8℃"])
+        if knownDefaults.contains(compartment.temperatureRange) {
+            compartment.temperatureRange = type.defaultTemperature
         }
         save()
         reload()

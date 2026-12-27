@@ -403,21 +403,18 @@ struct ManualModelEditor: View {
                     Text("删除层板会让该格消失，格内食材也会一并移除；删除前请确认。门格与柜内层都可单独增删。")
                 }
 
-                // 新增分区
+                // 新增分区：类型用下拉选择，避免分段控件文字被截断看不清
                 Section("新增分区") {
-                    HStack {
-                        TextField("分区名称", text: $newCompName)
-                        Picker("类型", selection: $newCompType) {
-                            ForEach(CompartmentType.allCases, id: \.self) { t in
-                                Text(t.displayName).tag(t)
-                            }
+                    TextField("分区名称（留空按类型自动命名）", text: $newCompName)
+                    Picker("分区类型", selection: $newCompType) {
+                        ForEach(CompartmentType.allCases, id: \.self) { t in
+                            Text(t.displayName).tag(t)
                         }
-                        .pickerStyle(.segmented)
-                        .frame(width: 130)
                     }
+                    .pickerStyle(.menu)
                     Button {
                         let name = newCompName.trimmingCharacters(in: .whitespaces).isEmpty
-                            ? (newCompType == .freezer ? "冷冻室" : "冷藏室")
+                            ? newCompType.displayName
                             : newCompName.trimmingCharacters(in: .whitespaces)
                         store.addCompartment(name: name, type: newCompType)
                         newCompName = ""
@@ -537,6 +534,12 @@ struct ManualModelEditor: View {
 
     @ViewBuilder
     private func compartmentBlock(_ compartment: FridgeCompartment) -> some View {
+        // 门格虽然在 SwiftData 里同挂在 compartment.shelves 上，但必须只出现在下方「门储物格」区，
+        // 不能混进柜内层列表（否则冷藏室柜内层里会冒出「上门格 / 中门格」）。
+        let cabinetShelves = compartment.shelves
+            .filter { $0.door == nil }
+            .sorted { $0.sortOrder < $1.sortOrder }
+
         VStack(alignment: .leading, spacing: 8) {
             // 分区标题：点击改名，温度单独入口
             HStack {
@@ -562,7 +565,8 @@ struct ManualModelEditor: View {
                 .accessibilityLabel("修改\(compartment.name)温度")
             }
 
-            Picker("温区", selection: Binding(
+            // 温区类型：下拉选择，而不是看起来像页面切换的分段导航
+            Picker("温区类型", selection: Binding(
                 get: { compartment.type },
                 set: { store.rename(compartment: compartment, name: compartment.name, type: $0) }
             )) {
@@ -570,14 +574,14 @@ struct ManualModelEditor: View {
                     Text(t.displayName).tag(t)
                 }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
 
-            // 柜内层
-            ForEach(compartment.shelves.sorted { $0.sortOrder < $1.sortOrder }) { shelf in
+            // 柜内层（不含门格）
+            ForEach(cabinetShelves) { shelf in
                 shelfRow(shelf)
             }
             Button {
-                let name = "第\(compartment.shelves.count + 1)层"
+                let name = "第\(cabinetShelves.count + 1)层"
                 store.addShelf(to: compartment, name: name)
                 store.flash("已添加：\(name)")
             } label: {

@@ -343,6 +343,11 @@ try {
     tabIds.length === 6 && tabIds.every(id => id && id !== 'undefined'), tabIds.join(','));
   check('默认「全部」为选中态',
     (await page.locator('.fchip.on').innerText()).includes('全部'));
+  const pcts = await page.locator('.rcard .rc-pct').evaluateAll(
+    els => els.map(e => parseInt(e.textContent, 10)));
+  check('发现页菜谱按匹配度递减排序',
+    pcts.length > 10 && pcts.every((v, i) => i === 0 || pcts[i - 1] >= v),
+    pcts.slice(0, 12).join(','));
   await page.locator('.fchip[data-id="dish"]').click();
   await page.waitForTimeout(150);
   check('点「菜品」后列表与选中态正确',
