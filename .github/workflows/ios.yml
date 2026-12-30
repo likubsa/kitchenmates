@@ -65,56 +65,17 @@ jobs:
         run: python3 tools/verify_all.py
 
   # ---------------------------------------------------------------------
-  # 3. 核心逻辑单元测试：在 macOS 上用 SPM 跑，无需 Xcode 工程
-  # ---------------------------------------------------------------------
-  core-tests:
-    name: 核心逻辑单元测试
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 显示 Swift 工具链版本
-        run: swift --version
-
-      # 统一驱动器：在 macOS 上执行 swift test（真实单元测试）。
-      # 编译交给独立的 ios-build job，避免重复消耗 macOS runner 分钟数。
-      - name: 核心逻辑单元测试
-        run: |
-          set +e
-          python3 tools/verify_all.py --macos --no-build 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ]; then
-            echo "::group::Swift 测试失败明细"
-            grep -E "error:|failed|Failed|FAIL|fatalError|XCTAssert|Test Suite" "$RUNNER_TEMP/swift-test.log" | head -60 || true
-            echo "::endgroup::"
-            # 取日志最后 30 行（失败详情总在末尾），编码成单个多行 annotation
-            detail=$(tail -30 "$RUNNER_TEMP/swift-test.log")
-            echo "::error::SWIFT_TEST_FAILURE_DETAIL_BEGIN%0A${detail//$'\n'/%0A}"
-          fi
-          exit "$status"
-
-      - name: 上传测试日志（失败时便于定位）
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: swift-test-logs
-          path: |
-            ios/KitchenMate/.build
-            ${{ runner.temp }}/swift-test.log
-          retention-days: 3
-          if-no-files-found: ignore
-
-  # ---------------------------------------------------------------------
-  # 4. iOS 模拟器构建：真正编译 App target（UI 层只有这一步能验证）
+  # 3. iOS 模拟器构建：额外的模拟器 .app 产物（可选，不阻断流水线）
   # ---------------------------------------------------------------------
   ios-build:
     name: iOS 模拟器构建
     runs-on: macos-latest
-    needs: [static-check, demo-test, core-tests]
+    needs: [static-check, demo-test, unsigned-ipa]
     # macOS hosted runner 偶发「The job was not acquired by Runner of type hosted」
     # /「Internal server error」，属于 GitHub 基础设施排队失败，与源码无关。
-    # 真正的 App 编译门禁由 unsigned-ipa（Release iphoneos xcodebuild）承担，
-    # 故这个额外的模拟器 .app job 不阻断整条流水线。
+    # 真正的 swift test + App 编译门禁都在 unsigned-ipa（唯一必需的 macOS job），
+    # 故这个额外的模拟器 .app job 不阻断整条流水线；放在 unsigned-ipa 之后串行，
+    # 减少同时争抢 macOS runner 的概率。
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -163,15 +124,47 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------
-  # 5. 未签名真机 IPA：无 Mac 用户下载后，用 SideStore / Sideloadly
-  #    以自签 Apple ID 重签安装，绕开 $99 年费。
+  # 4. 未签名真机 IPA（唯一必需的 macOS job，同时承担 swift test 与完整编译门禁）
+  #    无 Mac 用户下载后，用 SideStore / Sideloadly 以自签 Apple ID 重签安装。
   #    注意：unsigned IPA 不能直接安装，必须经签名工具重签。
   # ---------------------------------------------------------------------
   unsigned-ipa:
     name: 生成未签名真机 IPA（供 SideStore 自签）
     runs-on: macos-latest
+    needs: [static-check, demo-test]
     steps:
       - uses: actions/checkout@v4
+
+      - name: 显示 Swift 工具链版本
+        run: swift --version
+
+      # 与原来的 core-tests 合并到本 job：共用同一个 macOS runner，
+      # 既保证纯逻辑单测不被漏掉，又把必需的 macOS job 从 3 个降到 1 个，
+      # 显著降低 GitHub hosted runner 排队失败的概率。
+      - name: 核心逻辑单元测试（swift test）
+        run: |
+          set +e
+          python3 tools/verify_all.py --macos --no-build 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::group::Swift 测试失败明细"
+            grep -E "error:|failed|Failed|FAIL|fatalError|XCTAssert|Test Suite" "$RUNNER_TEMP/swift-test.log" | head -60 || true
+            echo "::endgroup::"
+            detail=$(tail -30 "$RUNNER_TEMP/swift-test.log")
+            echo "::error::SWIFT_TEST_FAILURE_DETAIL_BEGIN%0A${detail//$'\n'/%0A}"
+          fi
+          exit "$status"
+
+      - name: 上传测试日志（失败时便于定位）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swift-test-logs
+          path: |
+            ios/KitchenMate/.build
+            ${{ runner.temp }}/swift-test.log
+          retention-days: 3
+          if-no-files-found: ignore
 
       - name: 重新生成 Xcode 工程（保证与源码一致）
         run: python3 ios/KitchenMate/tools/generate_xcodeproj.py

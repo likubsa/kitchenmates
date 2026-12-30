@@ -128,9 +128,8 @@ xcodebuild -project ios/KitchenMate/KitchenMate.xcodeproj \
 |---|---|---|
 | `static-check` | ubuntu | 静态检查 + 工程结构校验 + 校验器自检 + Demo JS 语法（秒级） |
 | `demo-test` | ubuntu | `verify_all` 内部拉起静态服务，Chrome 跑 Demo 37 项 + PWA 18 项断言 |
-| `core-tests` | macOS | `swift test`（34 例） |
-| `ios-build` | macOS | `xcodebuild` 模拟器构建（可选产物，`continue-on-error`，不阻断 runner 排队失败） |
-| `unsigned-ipa` | macOS | `-sdk iphoneos` 真机构建 → 未签名 IPA，同时是**必需的完整编译门禁** |
+| `unsigned-ipa` | macOS | **唯一必需的 macOS Job**：`swift test`（34 例）+ `-sdk iphoneos` 真机构建 → 未签名 IPA，同时承担完整编译门禁 |
+| `ios-build` | macOS | 串行排在 `unsigned-ipa` 之后的模拟器 `xcodebuild`（可选产物，`continue-on-error`，不阻断 runner 排队失败） |
 
 无 Mac 如何在 iPhone 上跑原生 App：用 `unsigned-ipa` Job 的产物 + 本机签名工具。
 推荐 `docs/验证指南.md` §4.6 的 **Sideloadly 路线**（Windows + 免费 Apple ID，不依赖 LocalDevVPN）；
