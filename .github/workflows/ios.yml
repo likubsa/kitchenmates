@@ -111,6 +111,11 @@ jobs:
     name: iOS 模拟器构建
     runs-on: macos-latest
     needs: [static-check, demo-test, core-tests]
+    # macOS hosted runner 偶发「The job was not acquired by Runner of type hosted」
+    # /「Internal server error」，属于 GitHub 基础设施排队失败，与源码无关。
+    # 真正的 App 编译门禁由 unsigned-ipa（Release iphoneos xcodebuild）承担，
+    # 故这个额外的模拟器 .app job 不阻断整条流水线。
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
