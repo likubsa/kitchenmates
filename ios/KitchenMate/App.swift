@@ -142,17 +142,16 @@ struct MainTabView: View {
         .fullScreenCover(isPresented: $store.showingCameraModeling) {
             CameraCaptureView()
         }
-        // 全局轻提示
+        // 全局轻提示：计时与清理由 KitchenStore.flash 统一负责，
+        // 连续触发时也能保证 2.2 秒后消失；点击可立即关闭。
         .overlay(alignment: .top) {
             if let msg = store.toastMessage {
                 ToastView(message: msg)
                     .padding(.top, 8)
+                    .contentShape(Capsule())
+                    .onTapGesture { store.dismissToast() }
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .animation(.easeOut(duration: 0.2), value: store.toastMessage)
-                    .task {
-                        try? await Task.sleep(nanoseconds: 2_200_000_000)
-                        if store.toastMessage == msg { store.toastMessage = nil }
-                    }
             }
         }
     }

@@ -542,30 +542,44 @@ struct ReminderRow: View {
             Spacer(minLength: 0)
 
             VStack(spacing: 5) {
-                Button {
-                    store.confirmNoChange(kind: reminder.kind)
-                } label: {
-                    Text("确认无更新")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Theme.ink))
-                }
-                .buttonStyle(.plain)
+                // 与 Demo 一致：仅到期/逾期才出现操作按钮；
+                // 点击「确认无更新」推进周期后 daysLeft > 0，按钮自动消失并显示「已更新」。
+                if reminder.daysLeft <= 0 {
+                    Button {
+                        store.confirmNoChange(kind: reminder.kind)
+                    } label: {
+                        Text("确认无更新")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Theme.ink))
+                    }
+                    .buttonStyle(.plain)
 
-                Button {
-                    store.showingCheckin = reminder.kind
-                } label: {
-                    Text("去盘点")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Theme.ink2)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Theme.surface))
-                        .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+                    Button {
+                        store.showingCheckin = reminder.kind
+                    } label: {
+                        Text("去盘点")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.ink2)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Theme.surface))
+                            .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    HStack(spacing: 3) {
+                        Image(systemName: "checkmark.circle.fill")
+                        Text("已更新")
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.success)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Theme.success.opacity(0.12)))
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.vertical, 11)

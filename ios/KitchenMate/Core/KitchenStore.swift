@@ -849,9 +849,28 @@ final class KitchenStore {
 
     // MARK: - 轻提示
 
-    /// 展示一条自动消失的轻提示。多次调用以最后一次为准。
+    /// 轻提示自动消失任务由 Store 持有，而不是挂在视图 `.task` 上。
+    /// 视图 `.task` 在连续替换 `toastMessage` 时不会重新执行，会导致第二条提示永久常驻。
+    private var toastDismissTask: Task<Void, Never>?
+
+    /// 展示一条自动消失的轻提示。多次调用以最后一次为准，2.2 秒后必消失。
     func flash(_ message: String) {
+        toastDismissTask?.cancel()
         toastMessage = message
+        toastDismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            guard !Task.isCancelled else { return }
+            if self?.toastMessage == message {
+                self?.toastMessage = nil
+            }
+        }
+    }
+
+    /// 点击轻提示可立即关闭
+    func dismissToast() {
+        toastDismissTask?.cancel()
+        toastDismissTask = nil
+        toastMessage = nil
     }
 
     // MARK: - 持久化

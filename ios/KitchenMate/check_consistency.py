@@ -398,6 +398,19 @@ for p in FILES:
                 "（应为 var，或改成 func name() -> Type）"
             )
 
+# ---- 22. UI 常驻问题回归门禁 ----
+# 曾出现两个「常驻」问题：未到期也显示「确认无更新」按钮；
+# 连续 flash 时视图 .task 不重启导致第二条 toast 永不消失。
+me_src = read(ROOT / "Views" / "MeView.swift")
+if "if reminder.daysLeft <= 0" not in me_src:
+    errors.append("MeView.ReminderRow 未按到期状态门控操作按钮，「确认无更新」会常驻")
+store_src = read(ROOT / "Core" / "KitchenStore.swift")
+if "toastDismissTask" not in store_src or "func dismissToast" not in store_src:
+    errors.append("KitchenStore 未持有 toast 消失计时任务，连续 flash 会导致提示常驻")
+app_src = read(ROOT / "App.swift")
+if ".task {" in app_src.split("// 全局轻提示")[-1]:
+    errors.append("App.swift 全局轻提示不得依赖视图 .task 计时（连续提示时不会重启）")
+
 # ---- 输出 ----
 print(f"扫描 {len(FILES)} 个 Swift 文件")
 print(f"  Models: {len(list(ROOT.glob('Models/*.swift')))}  "
