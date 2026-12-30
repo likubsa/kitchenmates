@@ -338,6 +338,11 @@ final class KitchenStore {
 
     // MARK: - 食材增删改
 
+    /// 某常用食材在指定层是否已有（添加面板显示「已有 ×N · 再加」）
+    func existingItem(name: String, in shelf: Shelf) -> FoodItem? {
+        foodItems.first { $0.name == name && $0.shelf?.uuid == shelf.uuid }
+    }
+
     @discardableResult
     func addItem(name: String,
                  category: FoodCategory,
@@ -346,7 +351,19 @@ final class KitchenStore {
                  remainingDays: Int,
                  to shelf: Shelf?,
                  source: ItemSource = .manual) -> FoodItem {
-        let item = FoodItem(name: name,
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 与 Demo 一致：同名同格同单位合并数量，不冒出重复食材卡
+        if let existing = foodItems.first(where: {
+            $0.name == trimmed && $0.unit == unit && $0.shelf?.uuid == shelf?.uuid
+        }) {
+            existing.quantity += quantity
+            existing.remainingDays = max(existing.remainingDays, remainingDays)
+            existing.updatedAt = Date()
+            save()
+            reload()
+            return existing
+        }
+        let item = FoodItem(name: trimmed,
                             category: category,
                             quantity: quantity,
                             unit: unit,
@@ -587,6 +604,21 @@ final class KitchenStore {
         reload()
     }
 
+    /// 分区上/下移动（direction: -1 上移，+1 下移），与 Demo moveComp 一致
+    func move(compartment: FridgeCompartment, direction: Int) {
+        let ordered = compartments.sorted { $0.sortOrder < $1.sortOrder }
+        guard let idx = ordered.firstIndex(where: { $0.uuid == compartment.uuid }) else { return }
+        let target = idx + direction
+        guard target >= 0 && target < ordered.count else { return }
+        for (i, c) in ordered.enumerated() { c.sortOrder = i }
+        let oldA = ordered[idx].sortOrder
+        let oldB = ordered[target].sortOrder
+        ordered[idx].sortOrder = oldB
+        ordered[target].sortOrder = oldA
+        save()
+        reload()
+    }
+
     /// 修改分区温度设置（用户自定义文案，如 "0~4°C"）
     func updateTemperature(compartment: FridgeCompartment, range: String) {
         let trimmed = range.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -660,6 +692,14 @@ final class KitchenStore {
 
     func rename(door: FridgeDoor, name: String) {
         door.name = name
+        save()
+        reload()
+    }
+
+    /// 设置门的左右位置与开门方向（以人面对冰箱为基准）
+    func setDoor(door: FridgeDoor, side: DoorSide? = nil, hinge: HingeDirection? = nil) {
+        if let side { door.side = side }
+        if let hinge { door.hinge = hinge }
         save()
         reload()
     }

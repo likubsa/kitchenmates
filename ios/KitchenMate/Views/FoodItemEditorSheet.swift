@@ -212,13 +212,29 @@ struct AddFoodItemSheet: View {
                                 add(item.0, item.1)
                             } label: {
                                 VStack(spacing: 5) {
-                                    FoodBadge(text: item.0,
-                                              color: Color(hex: item.1.hexColor),
-                                              size: 26)
+                                    ZStack(alignment: .topTrailing) {
+                                        FoodBadge(text: item.0,
+                                                  color: Color(hex: item.1.hexColor),
+                                                  size: 26)
+                                        if let existing = store.existingItem(name: item.0, in: shelf) {
+                                            Text("已有 \(Int(existing.quantity))")
+                                                .font(.system(size: 8, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 4)
+                                                .padding(.vertical, 1)
+                                                .background(Capsule().fill(Theme.accent))
+                                                .offset(x: 8, y: -6)
+                                        }
+                                    }
                                     Text(item.0)
                                         .font(.system(size: 11))
                                         .foregroundStyle(Theme.ink2)
                                         .lineLimit(1)
+                                    if store.existingItem(name: item.0, in: shelf) != nil {
+                                        Text("已有 · 再加")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(Theme.accent)
+                                    }
                                 }
                                 .frame(maxWidth: .infinity)
                             }

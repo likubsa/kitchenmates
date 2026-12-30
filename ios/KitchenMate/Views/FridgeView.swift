@@ -47,30 +47,61 @@ struct FridgeView: View {
         .navigationTitle("我的冰箱")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 12) {
-                    Button {
-                        store.showingConsume = true
-                    } label: {
-                        Image(systemName: "fork.knife")
-                    }
-                    .accessibilityLabel("快速消耗")
-                    Button {
-                        store.showingManualEditor = true
-                    } label: {
-                        Image(systemName: "square.3.layers.3d")
-                    }
-                    .accessibilityLabel("建模")
-                }
-            }
+            // 与 Demo 第八轮一致：带文字的工具胶囊，角标放胶囊内不遮挡图标
             ToolbarItem(placement: .topBarLeading) {
                 Button {
                     store.showingCheckin = store.pendingReminders.first?.kind ?? .fridge
                 } label: {
-                    Image(systemName: "bell")
+                    HStack(spacing: 4) {
+                        Image(systemName: "bell")
+                        Text("盘点")
+                        if !store.pendingReminders.isEmpty {
+                            Text("\(store.pendingReminders.count)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Theme.danger))
+                        }
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.ink2)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Theme.surface))
+                    .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
                 }
-                .badge(store.pendingReminders.count)
+                .buttonStyle(.plain)
                 .accessibilityLabel("盘点提醒")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 6) {
+                    Button {
+                        store.showingConsume = true
+                    } label: {
+                        Label("消耗", systemImage: "fork.knife")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Theme.accent))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("快速消耗")
+
+                    Button {
+                        store.showingManualEditor = true
+                    } label: {
+                        Label("建模", systemImage: "square.3.layers.3d")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Theme.accent))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("建模")
+                }
             }
         }
         .sheet(isPresented: $store.showingModelSheet) {
@@ -608,11 +639,25 @@ struct ShelfItemChip: View {
     @Environment(KitchenStore.self) private var store
     let item: FoodItem
     @State private var isPressed = false
+    @State private var showingDeleteConfirm = false
 
     var body: some View {
         VStack(spacing: 3) {
             ZStack(alignment: .topTrailing) {
                 FoodBadge(text: item.name, color: Color(hex: item.category.hexColor), size: 26)
+                // 一键删除 ×（与 Demo 一致：需二次确认，避免误删）
+                Button {
+                    showingDeleteConfirm = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Theme.muted)
+                        .background(Circle().fill(.white).frame(width: 14, height: 14))
+                }
+                .buttonStyle(.plain)
+                .offset(x: -8, y: -8)
+                .accessibilityLabel("删除\(item.name)")
+
                 if item.isExpired || item.isExpiringSoon {
                     // 临期/过期角标：加白底衬、放大、外移，避免贴住图标看不清
                     Image(systemName: item.isExpired ? "xmark.circle.fill" : "exclamationmark.triangle.fill")
@@ -650,6 +695,15 @@ struct ShelfItemChip: View {
         .scaleEffect(isPressed ? 0.94 : 1)
         .onTapGesture {
             store.showingItemEditor = item
+        }
+        .alert("删除「\(item.name)」？", isPresented: $showingDeleteConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) {
+                store.delete(item: item)
+                store.flash("已删除「\(item.name)」")
+            }
+        } message: {
+            Text("删除后不可恢复，该食材将不再参与推荐。")
         }
     }
 }

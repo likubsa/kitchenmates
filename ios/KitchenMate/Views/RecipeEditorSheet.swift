@@ -539,9 +539,11 @@ struct ManualModelEditor: View {
         let cabinetShelves = compartment.shelves
             .filter { $0.door == nil }
             .sorted { $0.sortOrder < $1.sortOrder }
+        let orderedComps = store.compartments.sorted { $0.sortOrder < $1.sortOrder }
+        let compIndex = orderedComps.firstIndex { $0.uuid == compartment.uuid } ?? 0
 
         VStack(alignment: .leading, spacing: 8) {
-            // 分区标题：点击改名，温度单独入口
+            // 分区标题：点击改名、上下移动分区、温度单独入口
             HStack {
                 TextField("分区名称", text: Binding(
                     get: { compartment.name },
@@ -551,6 +553,33 @@ struct ManualModelEditor: View {
                 .font(.system(size: 14, weight: .semibold))
                 .textFieldStyle(.plain)
                 Spacer()
+                HStack(spacing: 2) {
+                    Button {
+                        store.move(compartment: compartment, direction: -1)
+                        store.flash("已上移分区")
+                    } label: {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(compIndex == 0)
+                    .accessibilityLabel("上移\(compartment.name)")
+
+                    Button {
+                        store.move(compartment: compartment, direction: 1)
+                        store.flash("已下移分区")
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(compIndex == orderedComps.count - 1)
+                    .accessibilityLabel("下移\(compartment.name)")
+                }
                 Button {
                     store.editingTemperatureFor = compartment
                 } label: {
@@ -625,6 +654,37 @@ struct ManualModelEditor: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        // 门左右/门轴方向（以人面对冰箱为基准），与 Demo 一致可手动调整
+                        HStack(spacing: 6) {
+                            Picker("门位置", selection: Binding(
+                                get: { door.side },
+                                set: { side in
+                                    store.setDoor(door: door, side: side)
+                                    store.flash("已设为\(side.displayName)")
+                                }
+                            )) {
+                                ForEach(DoorSide.allCases, id: \.self) { s in
+                                    Text(s.displayName).tag(s)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity)
+
+                            Picker("门轴方向", selection: Binding(
+                                get: { door.hinge },
+                                set: { hinge in
+                                    store.setDoor(door: door, hinge: hinge)
+                                    store.flash("已设为\(hinge.displayName)")
+                                }
+                            )) {
+                                ForEach(HingeDirection.allCases, id: \.self) { h in
+                                    Text(h.displayName).tag(h)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity)
+                        }
+                        .font(.system(size: 11))
                         ForEach(door.shelves.sorted { $0.sortOrder < $1.sortOrder }) { doorShelf in
                             shelfRow(doorShelf, isDoorShelf: true)
                         }

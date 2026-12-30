@@ -411,6 +411,27 @@ app_src = read(ROOT / "App.swift")
 if ".task {" in app_src.split("// 全局轻提示")[-1]:
     errors.append("App.swift 全局轻提示不得依赖视图 .task 计时（连续提示时不会重启）")
 
+# ---- 23. Demo↔原生交互对齐门禁 ----
+# 以下 5 项 Demo 已实现，iOS 原生曾遗漏，逐项设门禁防止再次回退：
+# 分区上下移、门左右/门轴可调、同名同格合并与「已有 · 再加」、
+# 食材卡片一键删除（二次确认）、顶部带文字的工具胶囊。
+store_src = read(ROOT / "Core" / "KitchenStore.swift")
+for token in ("func move(compartment:", "func setDoor(", "func existingItem(",
+              "existing.quantity += quantity"):
+    if token not in store_src:
+        errors.append(f"KitchenStore 缺少 Demo 对齐能力: {token}")
+editor_src = read(ROOT / "Views" / "RecipeEditorSheet.swift")
+for token in ("store.move(compartment:", "store.setDoor(door:"):
+    if token not in editor_src:
+        errors.append(f"RecipeEditorSheet 缺少建模入口: {token}")
+food_editor_src = read(ROOT / "Views" / "FoodItemEditorSheet.swift")
+if "已有 · 再加" not in food_editor_src:
+    errors.append("FoodItemEditorSheet 缺少「已有 · 再加」标记")
+fridge_src = read(ROOT / "Views" / "FridgeView.swift")
+for token in ("showingDeleteConfirm", 'Text("盘点")', 'Label("消耗"', 'Label("建模"'):
+    if token not in fridge_src:
+        errors.append(f"FridgeView 缺少 Demo 对齐交互: {token}")
+
 # ---- 输出 ----
 print(f"扫描 {len(FILES)} 个 Swift 文件")
 print(f"  Models: {len(list(ROOT.glob('Models/*.swift')))}  "
