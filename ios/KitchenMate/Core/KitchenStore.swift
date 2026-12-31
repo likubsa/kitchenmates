@@ -339,8 +339,9 @@ final class KitchenStore {
     // MARK: - 食材增删改
 
     /// 某常用食材在指定层是否已有（添加面板显示「已有 ×N · 再加」）
+    /// 单位需与 AddFoodItemSheet.add 固定使用的 "份" 一致，避免显示已有但实际新增重复卡
     func existingItem(name: String, in shelf: Shelf) -> FoodItem? {
-        foodItems.first { $0.name == name && $0.shelf?.uuid == shelf.uuid }
+        foodItems.first { $0.name == name && $0.unit == "份" && $0.shelf?.uuid == shelf.uuid }
     }
 
     @discardableResult
