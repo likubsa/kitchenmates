@@ -432,6 +432,15 @@ for token in ("showingDeleteConfirm", 'Text("盘点")', 'Label("消耗"', 'Label
     if token not in fridge_src:
         errors.append(f"FridgeView 缺少 Demo 对齐交互: {token}")
 
+# ---- 24. 门设置下拉布局门禁 ----
+# 两个 .pickerStyle(.menu) 并排时，窄屏下 SwiftUI 会把第二个 Picker 的标签
+# 顶到上一行居中，造成「门轴方向」浮起错位；必须逐行使用 doorSettingRow。
+for token in ('Picker("门位置"', 'Picker("门轴方向"'):
+    if token in editor_src:
+        errors.append(f"RecipeEditorSheet 不得并排使用 {token}，应改用 doorSettingRow 逐行下拉")
+if "private func doorSettingRow<Content: View>" not in editor_src:
+    errors.append("RecipeEditorSheet 缺少 doorSettingRow 逐行门设置下拉")
+
 # ---- 输出 ----
 print(f"扫描 {len(FILES)} 个 Swift 文件")
 print(f"  Models: {len(list(ROOT.glob('Models/*.swift')))}  "

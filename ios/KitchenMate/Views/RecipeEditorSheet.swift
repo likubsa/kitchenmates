@@ -654,37 +654,40 @@ struct ManualModelEditor: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        // 门左右/门轴方向（以人面对冰箱为基准），与 Demo 一致可手动调整
-                        HStack(spacing: 6) {
-                            Picker("门位置", selection: Binding(
-                                get: { door.side },
-                                set: { side in
-                                    store.setDoor(door: door, side: side)
-                                    store.flash("已设为\(side.displayName)")
-                                }
-                            )) {
-                                ForEach(DoorSide.allCases, id: \.self) { s in
-                                    Text(s.displayName).tag(s)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .frame(maxWidth: .infinity)
-
-                            Picker("门轴方向", selection: Binding(
-                                get: { door.hinge },
-                                set: { hinge in
-                                    store.setDoor(door: door, hinge: hinge)
-                                    store.flash("已设为\(hinge.displayName)")
-                                }
-                            )) {
-                                ForEach(HingeDirection.allCases, id: \.self) { h in
-                                    Text(h.displayName).tag(h)
+                        // 门左右/门轴方向（以人面对冰箱为基准），与 Demo 一致可手动调整。
+                        // 拆成两行自定义下拉：避免两个 .menu Picker 并排时窄屏标签上浮错位。
+                        doorSettingRow(title: "门位置", value: door.side.displayName) {
+                            ForEach(DoorSide.allCases, id: \.self) { s in
+                                Button {
+                                    store.setDoor(door: door, side: s)
+                                    store.flash("已设为\(s.displayName)")
+                                } label: {
+                                    HStack {
+                                        Text(s.displayName)
+                                        if s == door.side {
+                                            Spacer()
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
                                 }
                             }
-                            .pickerStyle(.menu)
-                            .frame(maxWidth: .infinity)
                         }
-                        .font(.system(size: 11))
+                        doorSettingRow(title: "门轴方向", value: door.hinge.displayName) {
+                            ForEach(HingeDirection.allCases, id: \.self) { h in
+                                Button {
+                                    store.setDoor(door: door, hinge: h)
+                                    store.flash("已设为\(h.displayName)")
+                                } label: {
+                                    HStack {
+                                        Text(h.displayName)
+                                        if h == door.hinge {
+                                            Spacer()
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         ForEach(door.shelves.sorted { $0.sortOrder < $1.sortOrder }) { doorShelf in
                             shelfRow(doorShelf, isDoorShelf: true)
                         }
@@ -707,6 +710,47 @@ struct ManualModelEditor: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// 门设置单行：左侧固定宽度标签 + 右侧胶囊下拉，窄屏不错位、选项文字不截断
+    private func doorSettingRow<Content: View>(
+        title: String,
+        value: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 52, alignment: .leading)
+            Menu {
+                content()
+            } label: {
+                HStack(spacing: 4) {
+                    Text(value)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.surface)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(Theme.line, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .frame(maxWidth: .infinity)
+        }
     }
 
     @ViewBuilder
